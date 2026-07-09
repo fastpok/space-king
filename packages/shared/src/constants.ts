@@ -20,3 +20,4 @@ export const ATTACK_COOLDOWN = 500;
 export const MAP_WIDTH = 1200;
 export const MAP_HEIGHT = 800;
 export const TILE_SIZE = 32;
+export const PLAYER_SIZE = TILE_SIZE - 2;

@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { BootScene } from "./scenes/BootScene";
+import { GameScene } from "./scenes/GameScene";
 
 new Phaser.Game({
   type: Phaser.WEBGL,
@@ -10,4 +12,5 @@ new Phaser.Game({
     width: 1200,
     height: 800,
   },
+  scene: [BootScene, GameScene],
 });

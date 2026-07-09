@@ -17,6 +17,7 @@ Bots are added manually as needed ("Add Bot" button in the lobby).
 | Server | TypeScript + Colyseus (Node.js) |
 | Shared types | TypeScript (shared package) |
 | Client bundler | Vite |
+| Package manager | pnpm (corepack) |
 | Maps | Tiled (JSON export) |
 
 ## Architecture
@@ -67,7 +68,9 @@ slayer-king/
 │           └── render/
 │               ├── PlayerSprite.ts
 │               └── MapRenderer.ts
-├── package.json             # npm workspaces
+├── package.json             # root workspace config
+├── pnpm-workspace.yaml      # pnpm workspace layout
+├── pnpm-lock.yaml
 ├── tsconfig.base.json
 └── .gitignore
 ```
@@ -88,23 +91,28 @@ The game ends when either condition is met.
 
 ## Roadmap
 
-### Stage 0 — Project Setup
-- [ ] `git init`, `.gitignore`
-- [ ] `package.json` with npm workspaces (`shared`, `server`, `client`)
-- [ ] `tsconfig.base.json` + per-package configs
-- [ ] `shared/src/types.ts` — base types
-- [ ] `shared/src/constants.ts` — constants (tick rate, map size, speeds)
-- [ ] Empty Colyseus server (listens on port)
-- [ ] Empty Phaser 4 client on Vite (black screen)
-- [ ] `README.md`
+### Stage 0 — Project Setup ✅
+- [x] `git init`, `.gitignore`
+- [x] `package.json` + `pnpm-workspace.yaml` (pnpm via corepack)
+- [x] `tsconfig.base.json` + per-package configs
+- [x] `shared/src/types.ts` — base types (Team, Role, EntityState, GameState, InputPayload)
+- [x] `shared/src/constants.ts` — constants (tick rate, speeds, HP, damage, map size)
+- [x] Empty Colyseus server (listens on `ws://localhost:2567`)
+- [x] Empty Phaser 4 client on Vite (black screen, 1200×800, `http://localhost:3000`)
+- [x] `README.md`
+- [x] npm replaced with pnpm, corepack enabled
+- [x] All dependencies up to date, 0 vulnerabilities
+- [x] Initial commit (`577b5b3`)
 
-### Stage 1 — Basic Physics and Multiplayer
-- [ ] Server physics: gravity, movement, AABB collisions with platforms
-- [ ] Colyseus GameRoom: players join, receive positions
-- [ ] Client: connect to server via Colyseus client
-- [ ] Client: render simple sprites from server snapshots
-- [ ] Test map: floor and a couple of platforms
-- [ ] **2 players move around the map in real time**
+### Stage 1 — Basic Physics and Multiplayer ✅
+- [x] Server physics: gravity, movement, AABB collisions with platforms
+- [x] Colyseus GameRoom: players join, receive positions
+- [x] Client: connect to server via Colyseus client
+- [x] Client: render simple sprites from server snapshots
+- [x] Test map: floor and a couple of platforms
+- [x] **2 players move around the map in real time**
+- [x] Fixed `dt` in ms → s, added map boundaries, added RU layout (ЦФЫВ)
+- [x] Client MapRenderer draws platform tiles from shared map layout
 
 ### Stage 2 — Roles and Military
 - [ ] King / Worker role selection when joining a room

@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "colyseus.js": "^0.16.0",
+    "@colyseus/sdk": "^0.17.0",
     "phaser": "^4.0.0",
     "@slayer-king/shared": "workspace:*"
   },

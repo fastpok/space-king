@@ -12,7 +12,6 @@ export interface InputPayload {
   left: boolean;
   right: boolean;
   jump: boolean;
-  attack: boolean;
 }
 
 export interface EntityState {

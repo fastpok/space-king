@@ -1,0 +1,52 @@
+export interface InputState {
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+}
+
+const GAME_KEYS = new Set(["a", "ArrowLeft", "d", "ArrowRight", "w", " ", "ArrowUp", "ф", "в", "ц"]);
+
+export class InputManager {
+  private keys = new Map<string, boolean>();
+  private leftKeys: string[];
+  private rightKeys: string[];
+  private jumpKeys: string[];
+  private onKeyDown: (e: KeyboardEvent) => void;
+  private onKeyUp: (e: KeyboardEvent) => void;
+
+  constructor(leftKeys: string[], rightKeys: string[], jumpKeys: string[]) {
+    this.leftKeys = leftKeys;
+    this.rightKeys = rightKeys;
+    this.jumpKeys = jumpKeys;
+
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (GAME_KEYS.has(e.key)) {
+        e.preventDefault();
+      }
+      this.keys.set(e.key, true);
+    };
+
+    this.onKeyUp = (e: KeyboardEvent) => {
+      if (GAME_KEYS.has(e.key)) {
+        e.preventDefault();
+      }
+      this.keys.set(e.key, false);
+    };
+
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+  }
+
+  getState(): InputState {
+    return {
+      left: this.leftKeys.some((k) => this.keys.get(k)),
+      right: this.rightKeys.some((k) => this.keys.get(k)),
+      jump: this.jumpKeys.some((k) => this.keys.get(k)),
+    };
+  }
+
+  destroy(): void {
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+  }
+}
