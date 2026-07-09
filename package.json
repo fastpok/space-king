@@ -1,0 +1,23 @@
+{
+  "name": "slayer-king",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "dev:server": "pnpm run -C packages/server dev",
+    "dev:client": "pnpm run -C packages/client dev",
+    "dev": "concurrently \"pnpm run dev:server\" \"pnpm run dev:client\"",
+    "build:shared": "pnpm run -C packages/shared build",
+    "build:server": "pnpm run -C packages/server build",
+    "build:client": "pnpm run -C packages/client build",
+    "build": "pnpm run build:shared && pnpm run build:server && pnpm run build:client"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3",
+    "typescript": "^7.0.2"
+  }
+}

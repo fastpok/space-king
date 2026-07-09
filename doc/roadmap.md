@@ -1,0 +1,149 @@
+# Slayer King — Roadmap
+
+## Concept
+
+**Slayer King** is a browser-based 2D platformer PvP game with multiplayer.
+Two teams fight on a symmetrical arena. Each team has a **King** (powerful unit)
+and **Workers** (mobile units for resource gathering).
+
+Players join a lobby, pick a role, and fight 2v2.
+Bots are added manually as needed ("Add Bot" button in the lobby).
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Client | TypeScript + Phaser 4 (WebGL) |
+| Server | TypeScript + Colyseus (Node.js) |
+| Shared types | TypeScript (shared package) |
+| Client bundler | Vite |
+| Maps | Tiled (JSON export) |
+
+## Architecture
+
+- **Authoritative server** — all game logic and physics run on the server.
+- Clients send only **input** (keys pressed).
+- Server sends **state snapshots** every 50 ms (20 Hz).
+- Client-side prediction for local player (added in later stages).
+- Bots live on the server, controlled by a finite state machine.
+
+## Project Structure
+
+```
+slayer-king/
+├── doc/
+│   └── roadmap.md
+├── packages/
+│   ├── shared/              # shared types and constants
+│   │   └── src/
+│   │       ├── index.ts
+│   │       ├── types.ts         # Player, King, Worker, GameState
+│   │       └── constants.ts     # tick rate, speeds, HP values
+│   ├── server/              # Colyseus + game logic
+│   │   └── src/
+│   │       ├── index.ts         # entry point
+│   │       ├── rooms/
+│   │       │   └── GameRoom.ts  # Colyseus room + game loop
+│   │       ├── entities/
+│   │       │   ├── Player.ts
+│   │       │   ├── King.ts
+│   │       │   └── Worker.ts
+│   │       ├── bot/
+│   │       │   └── BotBrain.ts
+│   │       ├── physics/
+│   │       │   └── Physics.ts   # gravity, AABB collisions
+│   │       └── map/
+│   │           └── MapData.ts   # map loading and storage
+│   └── client/              # Phaser 4 + Vite
+│       ├── index.html
+│       └── src/
+│           ├── main.ts         # Phaser.Game creation
+│           ├── scenes/
+│           │   ├── BootScene.ts
+│           │   ├── MenuScene.ts  # lobby, role selection
+│           │   └── GameScene.ts  # the actual game
+│           ├── input/
+│           │   └── InputManager.ts
+│           └── render/
+│               ├── PlayerSprite.ts
+│               └── MapRenderer.ts
+├── package.json             # npm workspaces
+├── tsconfig.base.json
+└── .gitignore
+```
+
+## Win Conditions
+
+1. **Military** — kill the enemy King.
+2. **Economic** — collect N resources (berries/crystals) and deliver them to base.
+
+The game ends when either condition is met.
+
+## Roles
+
+| Role | Per team | Description |
+|---|---|---|
+| King | 1 | High HP, strong melee attack, slow. Primary target for the enemy. |
+| Worker | 1+ | Fast, weak attack. Can pick up resources and carry them to base. |
+
+## Roadmap
+
+### Stage 0 — Project Setup
+- [ ] `git init`, `.gitignore`
+- [ ] `package.json` with npm workspaces (`shared`, `server`, `client`)
+- [ ] `tsconfig.base.json` + per-package configs
+- [ ] `shared/src/types.ts` — base types
+- [ ] `shared/src/constants.ts` — constants (tick rate, map size, speeds)
+- [ ] Empty Colyseus server (listens on port)
+- [ ] Empty Phaser 4 client on Vite (black screen)
+- [ ] `README.md`
+
+### Stage 1 — Basic Physics and Multiplayer
+- [ ] Server physics: gravity, movement, AABB collisions with platforms
+- [ ] Colyseus GameRoom: players join, receive positions
+- [ ] Client: connect to server via Colyseus client
+- [ ] Client: render simple sprites from server snapshots
+- [ ] Test map: floor and a couple of platforms
+- [ ] **2 players move around the map in real time**
+
+### Stage 2 — Roles and Military
+- [ ] King / Worker role selection when joining a room
+- [ ] King: unique stats (HP, speed, damage)
+- [ ] Worker: unique stats
+- [ ] Melee attack, hit detection, damage dealing
+- [ ] Worker death and respawn
+- [ ] **Military victory**: enemy King killed → opposing team wins
+- [ ] Game over screen
+
+### Stage 3 — Economic
+- [ ] Resource spawns on the map
+- [ ] Worker picks up a resource (visual "carrying" state)
+- [ ] Worker delivers resource to base → team score +1
+- [ ] **Economic victory**: N resources collected → win
+
+### Stage 4 — Bots
+- [ ] BotBrain: finite state machine (idle → patrol → chase → attack / collect)
+- [ ] Bot added manually via "Add Bot" button in lobby
+- [ ] Basic behavior: don't fall into pits, don't get stuck on walls
+
+### Stage 5 — Lobby and Matchmaking
+- [ ] Lobby screen: room list, create / join
+- [ ] Role selection before start
+- [ ] Countdown before round begins
+
+### Stage 6 — UI / HUD
+- [ ] HUD: team health, resource score, timer
+- [ ] Win / lose screen
+- [ ] Rematch button
+
+### Stage 7 — Graphics and Sound
+- [ ] Pixel art sprites: King idle/run/jump/attack, Worker idle/run/jump/carry
+- [ ] Map in Tiled → JSON export → load into game
+- [ ] Animations from spritesheets
+- [ ] Sounds: footsteps, hit, resource pickup, victory
+
+### Stage 8 — Polish
+- [ ] Client-side prediction (if needed)
+- [ ] Stat balance (HP, damage, speed)
+- [ ] Server deployment
+- [ ] Client deployment to static hosting
