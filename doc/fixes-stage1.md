@@ -8,7 +8,7 @@ normal play, not edge cases.
 
 ## Tier 1 — Active correctness bugs
 
-- [ ] **Player render origin mismatch** — [`packages/client/src/scenes/GameScene.ts:60`](../packages/client/src/scenes/GameScene.ts#L60)
+  - [x] **Player render origin mismatch** — [`packages/client/src/scenes/GameScene.ts:60`](../packages/client/src/scenes/GameScene.ts#L60)
   Server treats `x,y` as the AABB's top-left corner; Phaser's `add.rectangle`
   defaults to a center origin, so every player renders ~15px off from its
   real collision box.
