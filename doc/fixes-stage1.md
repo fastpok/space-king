@@ -23,7 +23,7 @@ normal play, not edge cases.
   Fix: validate the message (`typeof message === "object"` and each field is
   a `boolean`) before storing it; drop/ignore anything that fails validation.
 
-- [ ] **Wrong-tile collision resolution** — [`packages/server/src/physics/Physics.ts:63`](../packages/server/src/physics/Physics.ts#L63)
+  - [x] **Wrong-tile collision resolution** — [`packages/server/src/physics/Physics.ts:63`](../packages/server/src/physics/Physics.ts#L63)
   `resolveCollision`'s tile loop never breaks, so it resolves against the
   last-iterated overlapping tile instead of the nearest one. On the current
   2-row-thick floor this embeds the player ~2px into the top floor tile on
