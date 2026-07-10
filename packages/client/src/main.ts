@@ -4,6 +4,8 @@ import { BootScene } from "./scenes/BootScene";
 import { LobbyScene } from "./scenes/LobbyScene";
 import { GameScene } from "./scenes/GameScene";
 
+import { FpsScene } from "./scenes/FpsScene";
+
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
   backgroundColor: "#1a1a2e",
@@ -14,7 +16,7 @@ const game = new Phaser.Game({
     width: 1184,
     height: 800,
   },
-  scene: [MenuScene, BootScene, LobbyScene, GameScene],
+  scene: [MenuScene, BootScene, LobbyScene, GameScene, FpsScene],
 });
 
 (window as unknown as Record<string, unknown>).__PHASER_GAME__ = game;

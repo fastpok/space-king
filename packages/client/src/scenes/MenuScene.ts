@@ -6,6 +6,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    this.scene.launch("FpsScene");
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
