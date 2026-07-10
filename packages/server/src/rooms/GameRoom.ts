@@ -165,16 +165,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private checkReadyToStart() {
     let blueReady = 0;
     let goldReady = 0;
-    let blueKing = false;
-    let goldKing = false;
 
     this.state.players.forEach((p) => {
       if (!p.ready) return;
-      if (p.team === "blue") { blueReady++; if (p.role === "king") blueKing = true; }
-      else if (p.team === "gold") { goldReady++; if (p.role === "king") goldKing = true; }
+      if (p.team === "blue") blueReady++;
+      else if (p.team === "gold") goldReady++;
     });
 
-    if (blueReady > 0 && goldReady > 0 && blueKing && goldKing) {
+    if (blueReady > 0 && goldReady > 0) {
       this.state.phase = "countdown";
       this.countdownMs = COUNTDOWN_DURATION * 1000;
       this.state.countdown = COUNTDOWN_DURATION;
@@ -196,15 +194,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.countdown = 0;
     this.updateMetadata();
 
-    let blueKings = 0;
-    let goldKings = 0;
-
     this.state.players.forEach((player) => {
-      if (player.role === "king") {
-        if (player.team === "blue") blueKings++;
-        else if (player.team === "gold") goldKings++;
-      }
-
       const body = this.bodies.get(player.id);
       if (!body) return;
 
@@ -226,10 +216,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       body.vx = 0;
       body.vy = 0;
     });
-
-    if (blueKings === 0 || goldKings === 0) {
-      this.resetToLobby();
-    }
   }
 
   private updateGameplay(dtMs: number) {
