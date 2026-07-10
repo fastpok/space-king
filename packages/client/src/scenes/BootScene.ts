@@ -9,8 +9,20 @@ export class BootScene extends Phaser.Scene {
 
   async create() {
     const client = new Client("ws://localhost:2567");
-    const room = await client.joinOrCreate("game", {}, GameRoomState);
+    try {
+      const room = await client.joinOrCreate("game", {}, GameRoomState);
+      this.scene.start("GameScene", { room });
+    } catch {
+      this.add
+        .text(10, 10, "Could not connect to server. Retrying...", {
+          color: "#ff4444",
+          fontSize: "18px",
+        })
+        .setOrigin(0, 0);
 
-    this.scene.start("GameScene", { room });
+      setTimeout(() => {
+        this.scene.restart();
+      }, 3000);
+    }
   }
 }
