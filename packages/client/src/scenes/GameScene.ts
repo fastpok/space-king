@@ -208,6 +208,12 @@ export class GameScene extends Phaser.Scene {
       if (isLocal) {
         this.reconcileLocalPlayer(player.x, player.y, player.vy, player.lastProcessedInputSeq);
         display.serverGhost.setVisible(true);
+        if (!this.localBody) {
+          display.buffer.push({ x: player.x, y: player.y, ts: now });
+          while (display.buffer.length > MAX_BUFFER) {
+            display.buffer.shift();
+          }
+        }
       } else {
         display.buffer.push({ x: player.x, y: player.y, ts: now });
         while (display.buffer.length > MAX_BUFFER) {
