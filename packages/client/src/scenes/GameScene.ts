@@ -4,14 +4,22 @@ import { type GameRoomState, PLAYER_SIZE, TILE_SIZE } from "@slayer-king/shared"
 import { InputManager } from "../input/InputManager";
 import { MapRenderer } from "../render/MapRenderer";
 
+const INTERP_DELAY = 50;
+const MAX_BUFFER = 120;
+
+interface PosSnapshot {
+  x: number;
+  y: number;
+  ts: number;
+}
+
 interface PlayerDisplay {
   rect: Phaser.GameObjects.Rectangle;
   hpBar: Phaser.GameObjects.Rectangle;
   hpBg: Phaser.GameObjects.Rectangle;
   roleLabel: Phaser.GameObjects.Text;
   attackFlash: Phaser.GameObjects.Rectangle;
-  targetX: number;
-  targetY: number;
+  buffer: PosSnapshot[];
   lastHp: number;
   lastAttack: number;
 }
@@ -64,22 +72,35 @@ export class GameScene extends Phaser.Scene {
       this.room.send("input", this.inputManager.getState());
     }
 
-    this.lerpPlayers(delta);
+    this.interpolatePlayers();
   }
 
-  private lerpPlayers(delta: number) {
-    const t = Math.min(1, delta * 0.02);
+  private interpolatePlayers() {
+    const now = performance.now();
+    const renderTime = now - INTERP_DELAY;
 
     for (const [, display] of this.playerDisplays) {
-      const dx = display.targetX - display.rect.x;
-      const dy = display.targetY - display.rect.y;
+      const buf = display.buffer;
+      if (buf.length === 0) continue;
 
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
-        display.rect.x = display.targetX;
-        display.rect.y = display.targetY;
+      if (buf.length === 1 || renderTime <= buf[0].ts) {
+        display.rect.x = buf[0].x;
+        display.rect.y = buf[0].y;
+      } else if (renderTime >= buf[buf.length - 1].ts) {
+        const last = buf[buf.length - 1];
+        display.rect.x = last.x;
+        display.rect.y = last.y;
       } else {
-        display.rect.x = display.rect.x + dx * t;
-        display.rect.y = display.rect.y + dy * t;
+        for (let i = 0; i < buf.length - 1; i++) {
+          const a = buf[i];
+          const b = buf[i + 1];
+          if (renderTime >= a.ts && renderTime <= b.ts) {
+            const t = (renderTime - a.ts) / (b.ts - a.ts);
+            display.rect.x = a.x + (b.x - a.x) * t;
+            display.rect.y = a.y + (b.y - a.y) * t;
+            break;
+          }
+        }
       }
 
       const rSize = display.rect.width;
@@ -109,6 +130,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const now = performance.now();
     const activeIds = new Set<string>();
 
     state.players.forEach((player, sessionId) => {
@@ -118,12 +140,13 @@ export class GameScene extends Phaser.Scene {
       if (!display) {
         display = this.createPlayerDisplay(player.role);
         this.playerDisplays.set(sessionId, display);
-        display.rect.x = player.x;
-        display.rect.y = player.y;
       }
 
-      display.targetX = player.x;
-      display.targetY = player.y;
+      display.buffer.push({ x: player.x, y: player.y, ts: now });
+      while (display.buffer.length > MAX_BUFFER) {
+        display.buffer.shift();
+      }
+
       display.lastAttack = Date.now();
 
       if (sessionId === this.room.sessionId) {
@@ -209,8 +232,7 @@ export class GameScene extends Phaser.Scene {
       hpBg,
       roleLabel,
       attackFlash,
-      targetX: 0,
-      targetY: 0,
+      buffer: [],
       lastHp: 0,
       lastAttack: 0,
     };
