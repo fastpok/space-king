@@ -58,6 +58,7 @@ export class GameScene extends Phaser.Scene {
       let rect = this.playerGraphics.get(sessionId);
       if (!rect) {
         rect = this.add.rectangle(player.x, player.y, PLAYER_SIZE, PLAYER_SIZE, 0xffffff);
+        rect.setOrigin(0, 0);
         this.playerGraphics.set(sessionId, rect);
       }
 
