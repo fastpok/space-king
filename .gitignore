@@ -23,3 +23,5 @@ coverage/
 internal/
 scripts/**/*.js
 scripts/**/*.js.map
+.playwright-mcp/
+screenshots/
