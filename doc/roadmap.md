@@ -15,18 +15,21 @@ Bots are added manually as needed ("Add Bot" button in the lobby).
 |---|---|
 | Client | TypeScript + Phaser 4 (WebGL) |
 | Server | TypeScript + Colyseus (Node.js) |
-| Shared types | TypeScript (shared package) |
+| Shared | TypeScript — types, constants, schema, physics, map |
 | Client bundler | Vite |
 | Package manager | pnpm (corepack) |
-| Maps | Tiled (JSON export) |
+| Maps | Tiled (JSON export, future) |
 
 ## Architecture
 
 - **Authoritative server** — all game logic and physics run on the server.
-- Clients send only **input** (keys pressed).
-- Server sends **state snapshots** every 50 ms (20 Hz).
-- Client-side prediction for local player (added in later stages).
-- Bots live on the server, controlled by a finite state machine.
+- **Client-side prediction** — local player movement is predicted immediately and reconciled against server state.
+- **Entity interpolation** — remote players rendered 50ms in the past with buffered snapshots for smooth movement.
+- **Fixed tickrate** — server and client use accumulator loop at 60 Hz with catch-up clamp (250ms).
+- **Input queue** — server enqueues client inputs per session, processes one per tick, tracks `lastProcessedInputSeq`.
+- **Deterministic physics** — `applyInput` + `stepPhysics` shared between server and client via `@slayer-king/shared`.
+- Server sends **state snapshots** at 20 Hz (Colyseus `setPatchRate`).
+- Bots will live on the server, controlled by a finite state machine.
 
 ## Project Structure
 
@@ -35,41 +38,35 @@ slayer-king/
 ├── doc/
 │   └── roadmap.md
 ├── packages/
-│   ├── shared/              # shared types and constants
+│   ├── shared/               # shared types, constants, schema, physics, map
 │   │   └── src/
 │   │       ├── index.ts
-│   │       ├── types.ts         # Player, King, Worker, GameState
-│   │       └── constants.ts     # tick rate, speeds, HP values
-│   ├── server/              # Colyseus + game logic
+│   │       ├── types.ts         # InputPayload, GamePhase
+│   │       ├── constants.ts     # tick rate, speeds, HP, damage, map size
+│   │       ├── schema.ts        # PlayerSchema, GameRoomState (Colyseus)
+│   │       ├── physics.ts       # EntityBody, createBody, applyInput, stepPhysics
+│   │       └── map.ts           # MapData type, createTestMap
+│   ├── server/               # Colyseus + game logic
 │   │   └── src/
-│   │       ├── index.ts         # entry point
-│   │       ├── rooms/
-│   │       │   └── GameRoom.ts  # Colyseus room + game loop
-│   │       ├── entities/
-│   │       │   ├── Player.ts
-│   │       │   ├── King.ts
-│   │       │   └── Worker.ts
-│   │       ├── bot/
-│   │       │   └── BotBrain.ts
-│   │       ├── physics/
-│   │       │   └── Physics.ts   # gravity, AABB collisions
-│   │       └── map/
-│   │           └── MapData.ts   # map loading and storage
-│   └── client/              # Phaser 4 + Vite
+│   │       ├── index.ts         # entry point, Express app, /rooms endpoint
+│   │       └── rooms/
+│   │           └── GameRoom.ts  # room lifecycle, phases, combat, input queue
+│   └── client/               # Phaser 4 + Vite
 │       ├── index.html
 │       └── src/
-│           ├── main.ts         # Phaser.Game creation
+│           ├── main.ts          # Phaser.Game creation, scene registration
 │           ├── scenes/
-│           │   ├── BootScene.ts
-│           │   ├── MenuScene.ts  # lobby, role selection
-│           │   └── GameScene.ts  # the actual game
+│           │   ├── BootScene.ts     # Colyseus client connect → LobbyScene
+│           │   ├── MenuScene.ts     # title screen, Play button
+│           │   ├── LobbyScene.ts    # room list, role select, ready
+│           │   ├── GameScene.ts     # gameplay, prediction, interpolation
+│           │   └── FpsScene.ts      # FPS counter overlay
 │           ├── input/
-│           │   └── InputManager.ts
+│           │   └── InputManager.ts  # keyboard state, multi-layout support
 │           └── render/
-│               ├── PlayerSprite.ts
-│               └── MapRenderer.ts
-├── package.json             # root workspace config
-├── pnpm-workspace.yaml      # pnpm workspace layout
+│               └── MapRenderer.ts   # tile rendering
+├── package.json              # root workspace config
+├── pnpm-workspace.yaml
 ├── pnpm-lock.yaml
 ├── tsconfig.base.json
 └── .gitignore
@@ -86,8 +83,8 @@ The game ends when either condition is met.
 
 | Role | Per team | Description |
 |---|---|---|
-| King | 1 | High HP, strong melee attack, slow. Primary target for the enemy. |
-| Worker | 1+ | Fast, weak attack. Can pick up resources and carry them to base. |
+| King | 1 | High HP (10), strong melee attack, slow (200 speed). Primary target for the enemy. |
+| Worker | 1+ | Low HP (3), weak attack, fast (300 speed). Can pick up resources and carry them to base. |
 
 ## Roadmap
 
@@ -95,36 +92,44 @@ The game ends when either condition is met.
 - [x] `git init`, `.gitignore`
 - [x] `package.json` + `pnpm-workspace.yaml` (pnpm via corepack)
 - [x] `tsconfig.base.json` + per-package configs
-- [x] `shared/src/types.ts` — base types (Team, Role, EntityState, GameState, InputPayload)
-- [x] `shared/src/constants.ts` — constants (tick rate, speeds, HP, damage, map size)
+- [x] `shared/` — base types, constants, schema, physics, map
 - [x] Empty Colyseus server (listens on `ws://localhost:2567`)
-- [x] Empty Phaser 4 client on Vite (black screen, 1200×800, `http://localhost:3000`)
+- [x] Empty Phaser 4 client on Vite (black screen, 1184×800, `http://localhost:3000`)
 - [x] `README.md`
-- [x] npm replaced with pnpm, corepack enabled
-- [x] All dependencies up to date, 0 vulnerabilities
-- [x] Initial commit (`577b5b3`)
 
 ### Stage 1 — Basic Physics and Multiplayer ✅
 - [x] Server physics: gravity, movement, AABB collisions with platforms
 - [x] Colyseus GameRoom: players join, receive positions
-- [x] Client: connect to server via Colyseus client
+- [x] Client: connect to server via Colyseus SDK
 - [x] Client: render simple sprites from server snapshots
 - [x] Test map: floor and a couple of platforms
-- [x] **2 players move around the map in real time**
-- [x] Fixed `dt` in ms → s, added map boundaries, added RU layout (ЦФЫВ)
-- [x] Client MapRenderer draws platform tiles from shared map layout
+- [x] 2 players move around the map in real time
+- [x] Multi-layout keyboard support (RU: ЦФЫВ)
 
 ### Stage 2 — Menu, Lobby, Roles and Military ✅
 - [x] Main menu screen (title, "Play" button)
-- [x] Lobby screen: room list, create / join, player list
+- [x] Lobby screen: room list from `GET /rooms`, create / join, refresh
 - [x] Role selection in lobby (King / Worker) before game starts
 - [x] Countdown before round begins
-- [x] King: unique stats (HP, speed, damage)
-- [x] Worker: unique stats
-- [x] Melee attack, hit detection, damage dealing
-- [x] Worker death and respawn
+- [x] King: unique stats (HP=10, speed=200, damage=1)
+- [x] Worker: unique stats (HP=3, speed=300, damage=1)
+- [x] Melee attack (key **J** / **О**), hitbox detection (AABB), cooldown 500ms
+- [x] Death and respawn (3s timer)
 - [x] **Military victory**: enemy King killed → opposing team wins
-- [x] Game over screen → back to lobby
+- [x] Game over screen → auto-reset to lobby after 5s
+
+### Stage 2.5 — Netcode Polish ✅
+- [x] Physics + map code moved from server to shared (`packages/shared/src/physics.ts`, `map.ts`)
+- [x] Deterministic `applyInput` + `stepPhysics` on both client and server
+- [x] Client-side prediction: local player movement applied immediately via fixed-timestep loop
+- [x] Server reconciliation: snap to server x/y, replay unacknowledged pending inputs
+- [x] Entity interpolation: remote players rendered 50ms in past via buffered snapshots
+- [x] Fixed tickrate: accumulator loop on server (Colyseus Part 4) and client with 250ms clamp
+- [x] Input queue on server: one input dequeued per tick, `lastProcessedInputSeq` tracked per consumed input
+- [x] `vy` synced in `PlayerSchema`, restored during reconciliation
+- [x] `serverGhost` overlay rectangle for debug visualization of server-authoritative position
+- [x] FPS counter overlay on all scenes
+- [x] Snake case (no)
 
 ### Stage 3 — Economic
 - [ ] Resource spawns on the map
@@ -149,7 +154,6 @@ The game ends when either condition is met.
 - [ ] Sounds: footsteps, hit, resource pickup, victory
 
 ### Stage 7 — Polish
-- [ ] Client-side prediction (if needed)
 - [ ] Stat balance (HP, damage, speed)
 - [ ] Server deployment
 - [ ] Client deployment to static hosting
