@@ -10,6 +10,8 @@ interface PlayerDisplay {
   hpBg: Phaser.GameObjects.Rectangle;
   roleLabel: Phaser.GameObjects.Text;
   attackFlash: Phaser.GameObjects.Rectangle;
+  targetX: number;
+  targetY: number;
   lastHp: number;
   lastAttack: number;
 }
@@ -61,6 +63,37 @@ export class GameScene extends Phaser.Scene {
       this.lastSent = 0;
       this.room.send("input", this.inputManager.getState());
     }
+
+    this.lerpPlayers(delta);
+  }
+
+  private lerpPlayers(delta: number) {
+    const t = Math.min(1, delta * 0.02);
+
+    for (const [, display] of this.playerDisplays) {
+      const dx = display.targetX - display.rect.x;
+      const dy = display.targetY - display.rect.y;
+
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+        display.rect.x = display.targetX;
+        display.rect.y = display.targetY;
+      } else {
+        display.rect.x = display.rect.x + dx * t;
+        display.rect.y = display.rect.y + dy * t;
+      }
+
+      const rSize = display.rect.width;
+      const centerX = display.rect.x + rSize / 2;
+
+      display.hpBg.x = centerX;
+      display.hpBg.y = display.rect.y - display.hpBg.height - 2;
+
+      display.hpBar.x = display.rect.x;
+      display.hpBar.y = display.rect.y - display.hpBar.height - 2;
+
+      display.roleLabel.x = centerX;
+      display.roleLabel.y = display.rect.y + rSize + 2;
+    }
   }
 
   private syncPlayers() {
@@ -85,13 +118,12 @@ export class GameScene extends Phaser.Scene {
       if (!display) {
         display = this.createPlayerDisplay(player.role);
         this.playerDisplays.set(sessionId, display);
+        display.rect.x = player.x;
+        display.rect.y = player.y;
       }
 
-      const rSize = player.role === "king" ? TILE_SIZE + 4 : PLAYER_SIZE;
-
-      display.rect.x = player.x;
-      display.rect.y = player.y;
-
+      display.targetX = player.x;
+      display.targetY = player.y;
       display.lastAttack = Date.now();
 
       if (sessionId === this.room.sessionId) {
@@ -100,8 +132,10 @@ export class GameScene extends Phaser.Scene {
         display.rect.setStrokeStyle(0);
       }
 
-      display.rect.setSize(rSize, rSize);
-      display.rect.setOrigin(0, 0);
+      const rSize = player.role === "king" ? TILE_SIZE + 4 : PLAYER_SIZE;
+      if (display.rect.width !== rSize) {
+        display.rect.setSize(rSize, rSize);
+      }
 
       if (player.role === "king") {
         display.rect.setFillStyle(player.team === "blue" ? 0x3355aa : 0xaa7733);
@@ -111,27 +145,11 @@ export class GameScene extends Phaser.Scene {
 
       const hpPercent = player.hp / Math.max(player.maxHp, 1);
       const barWidth = rSize;
-      const barHeight = 4;
-      const barOffset = 2;
-      const centerX = player.x + rSize / 2;
 
-      display.hpBg.x = centerX;
-      display.hpBg.y = player.y - barHeight - barOffset;
       display.hpBg.width = barWidth;
-      display.hpBg.height = barHeight;
-      display.hpBg.setVisible(true);
-
-      display.hpBar.x = player.x;
-      display.hpBar.y = player.y - barHeight - barOffset;
       display.hpBar.width = Math.max(0, barWidth * hpPercent);
-      display.hpBar.height = barHeight;
       display.hpBar.setFillStyle(hpPercent > 0.5 ? 0x44cc44 : hpPercent > 0.25 ? 0xcccc44 : 0xcc4444);
-      display.hpBar.setVisible(true);
-
-      display.roleLabel.x = centerX;
-      display.roleLabel.y = player.y + rSize + 2;
       display.roleLabel.setText(player.role === "king" ? "K" : "W");
-      display.roleLabel.setVisible(player.alive);
 
       if (player.hp <= 0) {
         display.rect.setAlpha(0.3);
@@ -140,6 +158,9 @@ export class GameScene extends Phaser.Scene {
         display.roleLabel.setVisible(false);
       } else {
         display.rect.setAlpha(1);
+        display.hpBar.setVisible(true);
+        display.hpBg.setVisible(true);
+        display.roleLabel.setVisible(player.alive);
       }
     });
 
@@ -160,6 +181,7 @@ export class GameScene extends Phaser.Scene {
 
     const rect = this.add.rectangle(0, 0, size, size, 0xffffff);
     rect.setDepth(1);
+    rect.setOrigin(0, 0);
 
     const hpBg = this.add.rectangle(0, 0, size, 4, 0x333333);
     hpBg.setDepth(2);
@@ -187,6 +209,8 @@ export class GameScene extends Phaser.Scene {
       hpBg,
       roleLabel,
       attackFlash,
+      targetX: 0,
+      targetY: 0,
       lastHp: 0,
       lastAttack: 0,
     };
