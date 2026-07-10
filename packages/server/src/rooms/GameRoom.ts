@@ -9,6 +9,16 @@ interface StoredInput {
   jump: boolean;
 }
 
+function isValidInput(msg: unknown): msg is StoredInput {
+  return (
+    typeof msg === "object" &&
+    msg !== null &&
+    typeof (msg as Record<string, unknown>).left === "boolean" &&
+    typeof (msg as Record<string, unknown>).right === "boolean" &&
+    typeof (msg as Record<string, unknown>).jump === "boolean"
+  );
+}
+
 export class GameRoom extends Room<{ state: GameRoomState }> {
   private bodies = new Map<string, EntityBody>();
   private inputs = new Map<string, StoredInput>();
@@ -21,7 +31,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.map = createTestMap();
     this.setSimulationInterval((dt) => this.gameLoop(dt), 1000 / 60);
 
-    this.onMessage("input", (client, message: StoredInput) => {
+    this.onMessage("input", (client, message) => {
+      if (!isValidInput(message)) return;
       this.inputs.set(client.sessionId, message);
     });
   }
