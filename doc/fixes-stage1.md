@@ -40,7 +40,7 @@ normal play, not edge cases.
   Fix: normalize letter keys (e.g. `e.key.length === 1 ? e.key.toLowerCase() : e.key`),
   or switch to `e.code` for letter bindings, which is layout/case independent.
 
-- [ ] **Unhandled connection-failure rejection** — [`packages/client/src/scenes/BootScene.ts:12`](../packages/client/src/scenes/BootScene.ts#L12)
+  - [x] **Unhandled connection-failure rejection** — [`packages/client/src/scenes/BootScene.ts:12`](../packages/client/src/scenes/BootScene.ts#L12)
   `await client.joinOrCreate(...)` has no try/catch; if the server is
   unreachable the rejection is unhandled and the client is stuck on a blank
   screen with no feedback.
