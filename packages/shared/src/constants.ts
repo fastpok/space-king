@@ -2,7 +2,6 @@ export const TICK_RATE = 1 / 60;
 export const SNAPSHOT_RATE = 50;
 
 export const GRAVITY = 1200;
-export const MOVE_SPEED = 250;
 export const JUMP_VELOCITY = -850;
 
 export const KING_HP = 10;

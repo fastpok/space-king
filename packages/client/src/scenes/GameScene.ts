@@ -1,16 +1,33 @@
 import Phaser from "phaser";
 import { type Room } from "@colyseus/sdk";
-import { type GameRoomState, PLAYER_SIZE, TILE_SIZE } from "@slayer-king/shared";
-import { InputManager } from "../input/InputManager";
+import {
+  type GameRoomState,
+  PLAYER_SIZE,
+  TILE_SIZE,
+  TICK_RATE,
+  createTestMap,
+  createBody,
+  applyInput,
+  stepPhysics,
+  type EntityBody,
+  type MapData,
+} from "@slayer-king/shared";
+import { InputManager, type InputState } from "../input/InputManager";
 import { MapRenderer } from "../render/MapRenderer";
 
 const INTERP_DELAY = 50;
 const MAX_BUFFER = 120;
+const FIXED_DT_MS = TICK_RATE * 1000;
+const MAX_CATCHUP_MS = 250;
 
 interface PosSnapshot {
   x: number;
   y: number;
   ts: number;
+}
+
+interface PendingInput extends InputState {
+  seq: number;
 }
 
 interface PlayerDisplay {
@@ -19,6 +36,7 @@ interface PlayerDisplay {
   hpBg: Phaser.GameObjects.Rectangle;
   roleLabel: Phaser.GameObjects.Text;
   attackFlash: Phaser.GameObjects.Rectangle;
+  serverGhost: Phaser.GameObjects.Rectangle;
   buffer: PosSnapshot[];
   lastHp: number;
   lastAttack: number;
@@ -29,8 +47,13 @@ export class GameScene extends Phaser.Scene {
   private inputManager!: InputManager;
   private mapRenderer!: MapRenderer;
   private playerDisplays = new Map<string, PlayerDisplay>();
-  private lastSent = 0;
   private gameOverOverlay?: Phaser.GameObjects.Container;
+
+  private map!: MapData;
+  private localBody?: EntityBody;
+  private pendingInputs: PendingInput[] = [];
+  private inputSeq = 0;
+  private tickAccumulator = 0;
 
   constructor() {
     super("GameScene");
@@ -43,6 +66,7 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.mapRenderer = new MapRenderer(this);
     this.mapRenderer.create();
+    this.map = createTestMap();
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],
@@ -66,39 +90,68 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (this.room.state.phase === "gameover") return;
 
-    this.lastSent += delta;
-    if (this.lastSent >= 1000 / 20) {
-      this.lastSent = 0;
-      this.room.send("input", this.inputManager.getState());
+    this.runLocalPrediction(delta);
+    this.interpolatePlayers();
+  }
+
+  private runLocalPrediction(delta: number) {
+    const localPlayer = this.room.state.players.get(this.room.sessionId);
+    const canPredict = this.room.state.phase === "playing" && localPlayer?.alive;
+
+    if (!canPredict) {
+      this.tickAccumulator = 0;
+      this.pendingInputs = [];
+      this.localBody = undefined;
+      return;
     }
 
-    this.interpolatePlayers();
+    if (!this.localBody) {
+      this.localBody = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, localPlayer.role as "king" | "worker");
+    }
+
+    this.tickAccumulator += Math.min(delta, MAX_CATCHUP_MS);
+    while (this.tickAccumulator >= FIXED_DT_MS) {
+      this.tickAccumulator -= FIXED_DT_MS;
+
+      const input = this.inputManager.getState();
+      applyInput(this.localBody, input);
+      stepPhysics(this.localBody, this.map, TICK_RATE);
+
+      const pending: PendingInput = { seq: ++this.inputSeq, ...input };
+      this.pendingInputs.push(pending);
+      this.room.send("input", pending);
+    }
   }
 
   private interpolatePlayers() {
     const now = performance.now();
     const renderTime = now - INTERP_DELAY;
 
-    for (const [, display] of this.playerDisplays) {
-      const buf = display.buffer;
-      if (buf.length === 0) continue;
-
-      if (buf.length === 1 || renderTime <= buf[0].ts) {
-        display.rect.x = buf[0].x;
-        display.rect.y = buf[0].y;
-      } else if (renderTime >= buf[buf.length - 1].ts) {
-        const last = buf[buf.length - 1];
-        display.rect.x = last.x;
-        display.rect.y = last.y;
+    for (const [sessionId, display] of this.playerDisplays) {
+      if (sessionId === this.room.sessionId && this.localBody) {
+        display.rect.x = this.localBody.x;
+        display.rect.y = this.localBody.y;
       } else {
-        for (let i = 0; i < buf.length - 1; i++) {
-          const a = buf[i];
-          const b = buf[i + 1];
-          if (renderTime >= a.ts && renderTime <= b.ts) {
-            const t = (renderTime - a.ts) / (b.ts - a.ts);
-            display.rect.x = a.x + (b.x - a.x) * t;
-            display.rect.y = a.y + (b.y - a.y) * t;
-            break;
+        const buf = display.buffer;
+        if (buf.length === 0) continue;
+
+        if (buf.length === 1 || renderTime <= buf[0].ts) {
+          display.rect.x = buf[0].x;
+          display.rect.y = buf[0].y;
+        } else if (renderTime >= buf[buf.length - 1].ts) {
+          const last = buf[buf.length - 1];
+          display.rect.x = last.x;
+          display.rect.y = last.y;
+        } else {
+          for (let i = 0; i < buf.length - 1; i++) {
+            const a = buf[i];
+            const b = buf[i + 1];
+            if (renderTime >= a.ts && renderTime <= b.ts) {
+              const t = (renderTime - a.ts) / (b.ts - a.ts);
+              display.rect.x = a.x + (b.x - a.x) * t;
+              display.rect.y = a.y + (b.y - a.y) * t;
+              break;
+            }
           }
         }
       }
@@ -114,6 +167,14 @@ export class GameScene extends Phaser.Scene {
 
       display.roleLabel.x = centerX;
       display.roleLabel.y = display.rect.y + rSize + 2;
+
+      if (sessionId === this.room.sessionId) {
+        const player = this.room.state.players.get(sessionId);
+        if (player) {
+          display.serverGhost.x = player.x;
+          display.serverGhost.y = player.y;
+        }
+      }
     }
   }
 
@@ -142,14 +203,21 @@ export class GameScene extends Phaser.Scene {
         this.playerDisplays.set(sessionId, display);
       }
 
-      display.buffer.push({ x: player.x, y: player.y, ts: now });
-      while (display.buffer.length > MAX_BUFFER) {
-        display.buffer.shift();
+      const isLocal = sessionId === this.room.sessionId;
+
+      if (isLocal) {
+        this.reconcileLocalPlayer(player.x, player.y, player.vy, player.lastProcessedInputSeq);
+        display.serverGhost.setVisible(true);
+      } else {
+        display.buffer.push({ x: player.x, y: player.y, ts: now });
+        while (display.buffer.length > MAX_BUFFER) {
+          display.buffer.shift();
+        }
       }
 
       display.lastAttack = Date.now();
 
-      if (sessionId === this.room.sessionId) {
+      if (isLocal) {
         display.rect.setStrokeStyle(2, 0xffffff, 1);
       } else {
         display.rect.setStrokeStyle(0);
@@ -158,6 +226,7 @@ export class GameScene extends Phaser.Scene {
       const rSize = player.role === "king" ? TILE_SIZE + 4 : PLAYER_SIZE;
       if (display.rect.width !== rSize) {
         display.rect.setSize(rSize, rSize);
+        display.serverGhost.setSize(rSize, rSize);
       }
 
       if (player.role === "king") {
@@ -194,8 +263,24 @@ export class GameScene extends Phaser.Scene {
         display.hpBg.destroy();
         display.roleLabel.destroy();
         display.attackFlash.destroy();
+        display.serverGhost.destroy();
         this.playerDisplays.delete(sessionId);
       }
+    }
+  }
+
+  private reconcileLocalPlayer(serverX: number, serverY: number, serverVy: number, lastProcessedSeq: number) {
+    if (!this.localBody) return;
+
+    this.pendingInputs = this.pendingInputs.filter((input) => input.seq > lastProcessedSeq);
+
+    this.localBody.x = serverX;
+    this.localBody.y = serverY;
+    this.localBody.vy = serverVy;
+
+    for (const input of this.pendingInputs) {
+      applyInput(this.localBody, input);
+      stepPhysics(this.localBody, this.map, TICK_RATE);
     }
   }
 
@@ -226,12 +311,19 @@ export class GameScene extends Phaser.Scene {
     attackFlash.setDepth(0);
     attackFlash.setAlpha(0);
 
+    const serverGhost = this.add.rectangle(0, 0, size, size, 0xff0000, 0);
+    serverGhost.setStrokeStyle(1, 0xff0000, 0.6);
+    serverGhost.setOrigin(0, 0);
+    serverGhost.setDepth(5);
+    serverGhost.setVisible(false);
+
     return {
       rect,
       hpBar,
       hpBg,
       roleLabel,
       attackFlash,
+      serverGhost,
       buffer: [],
       lastHp: 0,
       lastAttack: 0,

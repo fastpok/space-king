@@ -1,19 +1,41 @@
 import { Room, Client } from "@colyseus/core";
-import { GameRoomState, PlayerSchema, ATTACK_RANGE, ATTACK_COOLDOWN, RESPAWN_TIME, COUNTDOWN_DURATION } from "@slayer-king/shared";
-import { createTestMap, type MapData } from "../map/MapData";
-import { createBody, applyInput, stepPhysics, type EntityBody } from "../physics/Physics";
+import {
+  GameRoomState,
+  PlayerSchema,
+  ATTACK_RANGE,
+  ATTACK_COOLDOWN,
+  RESPAWN_TIME,
+  COUNTDOWN_DURATION,
+  SNAPSHOT_RATE,
+  TICK_RATE,
+  createTestMap,
+  createBody,
+  applyInput,
+  stepPhysics,
+  type MapData,
+  type EntityBody,
+} from "@slayer-king/shared";
 
 interface StoredInput {
+  seq: number;
   left: boolean;
   right: boolean;
   jump: boolean;
   attack: boolean;
 }
 
+interface InputEntry {
+  queue: StoredInput[];
+  lastInput: StoredInput | null;
+}
+
+const MAX_CATCHUP_MS = 250;
+
 function isValidInput(msg: unknown): msg is StoredInput {
   return (
     typeof msg === "object" &&
     msg !== null &&
+    typeof (msg as Record<string, unknown>).seq === "number" &&
     typeof (msg as Record<string, unknown>).left === "boolean" &&
     typeof (msg as Record<string, unknown>).right === "boolean" &&
     typeof (msg as Record<string, unknown>).jump === "boolean" &&
@@ -35,7 +57,8 @@ function countKings(state: GameRoomState, team: string, aliveOnly: boolean): num
 
 export class GameRoom extends Room<{ state: GameRoomState }> {
   private bodies = new Map<string, EntityBody>();
-  private inputs = new Map<string, StoredInput>();
+  private inputs = new Map<string, InputEntry>();
+  private gameAccumulator = 0;
   private blueTeamCount = 0;
   private goldTeamCount = 0;
   private map!: MapData;
@@ -47,11 +70,15 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.map = createTestMap();
     this.maxClients = 8;
     this.updateMetadata();
-    this.setSimulationInterval((dt) => this.gameLoop(dt), 1000 / 60);
+    this.setSimulationInterval((dt) => this.gameLoop(dt), TICK_RATE * 1000);
+    this.setPatchRate(SNAPSHOT_RATE);
 
     this.onMessage("input", (client, message) => {
       if (!isValidInput(message)) return;
-      this.inputs.set(client.sessionId, message);
+      const entry = this.inputs.get(client.sessionId);
+      if (entry) {
+        entry.queue.push(message);
+      }
     });
 
     this.onMessage("selectRole", (client, message) => {
@@ -117,7 +144,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const body = createBody(client.sessionId, spawnX, spawnY, "worker");
     this.bodies.set(client.sessionId, body);
 
-    this.inputs.set(client.sessionId, { left: false, right: false, jump: false, attack: false });
+    this.inputs.set(client.sessionId, {
+      queue: [],
+      lastInput: null,
+    });
 
     this.updateMetadata();
   }
@@ -153,9 +183,16 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       case "countdown":
         this.updateCountdown(dtMs);
         break;
-      case "playing":
-        this.updateGameplay(dtMs);
+      case "playing": {
+        const clamped = Math.min(dtMs, MAX_CATCHUP_MS);
+        this.gameAccumulator += clamped;
+        const stepMs = TICK_RATE * 1000;
+        while (this.gameAccumulator >= stepMs) {
+          this.gameAccumulator -= stepMs;
+          this.updateGameplay(stepMs / 1000);
+        }
         break;
+      }
       case "gameover":
         this.updateGameover(dtMs);
         break;
@@ -218,15 +255,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     });
   }
 
-  private updateGameplay(dtMs: number) {
-    const dt = dtMs / 1000;
-
-    for (const [sessionId, input] of this.inputs) {
+  private updateGameplay(dt: number) {
+    for (const [sessionId, entry] of this.inputs) {
       const body = this.bodies.get(sessionId);
       if (!body) continue;
 
       if (body.respawnTimer > 0) {
-        body.respawnTimer -= dtMs;
+        body.respawnTimer -= dt * 1000;
         if (body.respawnTimer <= 0) {
           this.respawnPlayer(sessionId);
         }
@@ -234,15 +269,22 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       }
 
       if (body.attackCooldown > 0) {
-        body.attackCooldown -= dtMs;
+        body.attackCooldown -= dt * 1000;
       }
 
-      if (input.attack && body.attackCooldown <= 0) {
-        this.performAttack(sessionId);
-        body.attackCooldown = ATTACK_COOLDOWN;
+      const dequeued = entry.queue.length > 0 ? entry.queue.shift()! : null;
+
+      if (dequeued) {
+        if (dequeued.attack && body.attackCooldown <= 0) {
+          this.performAttack(sessionId);
+          body.attackCooldown = ATTACK_COOLDOWN;
+        }
+        applyInput(body, dequeued);
+        entry.lastInput = dequeued;
+      } else if (entry.lastInput) {
+        applyInput(body, entry.lastInput);
       }
 
-      applyInput(body, input);
       stepPhysics(body, this.map, dt);
 
       const player = this.state.players.get(sessionId);
@@ -251,6 +293,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         player.y = body.y;
         player.hp = body.hp;
         player.alive = body.hp > 0;
+        player.vy = body.vy;
+        player.lastProcessedInputSeq = dequeued ? dequeued.seq : player.lastProcessedInputSeq;
       }
     }
   }

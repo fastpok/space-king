@@ -1,4 +1,4 @@
-import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from "@slayer-king/shared";
+import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from "./constants.js";
 
 const COLS = Math.floor(MAP_WIDTH / TILE_SIZE);
 const ROWS = Math.floor(MAP_HEIGHT / TILE_SIZE);

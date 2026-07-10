@@ -1,21 +1,15 @@
 import Phaser from "phaser";
-import { TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from "@slayer-king/shared";
-
-const COLS = Math.floor(MAP_WIDTH / TILE_SIZE);
-const ROWS = Math.floor(MAP_HEIGHT / TILE_SIZE);
+import { TILE_SIZE, createTestMap } from "@slayer-king/shared";
 
 function getTestMapTiles(): { col: number; row: number }[] {
+  const map = createTestMap();
   const tiles: { col: number; row: number }[] = [];
 
-  for (let c = 0; c < COLS; c++) {
-    tiles.push({ col: c, row: ROWS - 1 });
-    tiles.push({ col: c, row: ROWS - 2 });
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      if (map.isSolid(c, r)) tiles.push({ col: c, row: r });
+    }
   }
-
-  for (let c = 5; c <= 10; c++) tiles.push({ col: c, row: ROWS - 9 });
-  for (let c = COLS - 11; c <= COLS - 6; c++) tiles.push({ col: c, row: ROWS - 9 });
-  for (let c = 3; c <= 6; c++) tiles.push({ col: c, row: ROWS - 16 });
-  for (let c = COLS - 7; c <= COLS - 4; c++) tiles.push({ col: c, row: ROWS - 16 });
 
   return tiles;
 }

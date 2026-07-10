@@ -1,5 +1,5 @@
-import { TILE_SIZE, PLAYER_SIZE, GRAVITY, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT, KING_SPEED, WORKER_SPEED, KING_HP, WORKER_HP, KING_DAMAGE, WORKER_DAMAGE } from "@slayer-king/shared";
-import type { MapData } from "../map/MapData";
+import { TILE_SIZE, PLAYER_SIZE, GRAVITY, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT, KING_SPEED, WORKER_SPEED, KING_HP, WORKER_HP, KING_DAMAGE, WORKER_DAMAGE } from "./constants.js";
+import type { MapData } from "./map.js";
 
 export interface EntityBody {
   id: string;

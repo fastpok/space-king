@@ -10,6 +10,8 @@ export class PlayerSchema extends Schema {
   @type("number") maxHp = 3;
   @type("boolean") alive = true;
   @type("boolean") ready = false;
+  @type("number") vy = 0;
+  @type("number") lastProcessedInputSeq = 0;
 }
 
 export class GameRoomState extends Schema {
