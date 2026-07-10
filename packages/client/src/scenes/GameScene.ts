@@ -88,12 +88,9 @@ export class GameScene extends Phaser.Scene {
       }
 
       const rSize = player.role === "king" ? TILE_SIZE + 4 : PLAYER_SIZE;
-      const half = PLAYER_SIZE / 2;
-      const cx = player.x + half;
-      const cy = player.y + half;
 
-      display.rect.x = cx;
-      display.rect.y = cy;
+      display.rect.x = player.x;
+      display.rect.y = player.y;
 
       display.lastAttack = Date.now();
 
@@ -104,7 +101,7 @@ export class GameScene extends Phaser.Scene {
       }
 
       display.rect.setSize(rSize, rSize);
-      display.rect.setOrigin(0.5);
+      display.rect.setOrigin(0, 0);
 
       if (player.role === "king") {
         display.rect.setFillStyle(player.team === "blue" ? 0x3355aa : 0xaa7733);
@@ -116,22 +113,23 @@ export class GameScene extends Phaser.Scene {
       const barWidth = rSize;
       const barHeight = 4;
       const barOffset = 2;
+      const centerX = player.x + rSize / 2;
 
-      display.hpBg.x = cx;
-      display.hpBg.y = cy - rSize / 2 - barHeight - barOffset;
+      display.hpBg.x = centerX;
+      display.hpBg.y = player.y - barHeight - barOffset;
       display.hpBg.width = barWidth;
       display.hpBg.height = barHeight;
       display.hpBg.setVisible(true);
 
-      display.hpBar.x = cx - barWidth / 2;
-      display.hpBar.y = cy - rSize / 2 - barHeight - barOffset;
+      display.hpBar.x = player.x;
+      display.hpBar.y = player.y - barHeight - barOffset;
       display.hpBar.width = Math.max(0, barWidth * hpPercent);
       display.hpBar.height = barHeight;
       display.hpBar.setFillStyle(hpPercent > 0.5 ? 0x44cc44 : hpPercent > 0.25 ? 0xcccc44 : 0xcc4444);
       display.hpBar.setVisible(true);
 
-      display.roleLabel.x = cx;
-      display.roleLabel.y = cy + rSize / 2 + 2;
+      display.roleLabel.x = centerX;
+      display.roleLabel.y = player.y + rSize + 2;
       display.roleLabel.setText(player.role === "king" ? "K" : "W");
       display.roleLabel.setVisible(player.alive);
 
