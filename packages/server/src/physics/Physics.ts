@@ -56,9 +56,9 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
 
 function resolveCollision(body: EntityBody, map: MapData, horizontal: boolean): void {
   const left = Math.floor(body.x / TILE_SIZE);
-  const right = Math.floor((body.x + body.width - 1) / TILE_SIZE);
+  const right = Math.floor((body.x + body.width) / TILE_SIZE);
   const top = Math.floor(body.y / TILE_SIZE);
-  const bottom = Math.floor((body.y + body.height - 1) / TILE_SIZE);
+  const bottom = Math.floor((body.y + body.height) / TILE_SIZE);
 
   let bestTile: { tx: number; ty: number } | null = null;
 

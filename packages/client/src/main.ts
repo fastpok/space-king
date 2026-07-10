@@ -9,7 +9,7 @@ new Phaser.Game({
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: 1200,
+    width: 1184,
     height: 800,
   },
   scene: [BootScene, GameScene],
