@@ -114,14 +114,17 @@ The game ends when either condition is met.
 - [x] Fixed `dt` in ms → s, added map boundaries, added RU layout (ЦФЫВ)
 - [x] Client MapRenderer draws platform tiles from shared map layout
 
-### Stage 2 — Roles and Military
-- [ ] King / Worker role selection when joining a room
+### Stage 2 — Menu, Lobby, Roles and Military
+- [ ] Main menu screen (title, "Play" button)
+- [ ] Lobby screen: room list, create / join, player list
+- [ ] Role selection in lobby (King / Worker) before game starts
+- [ ] Countdown before round begins
 - [ ] King: unique stats (HP, speed, damage)
 - [ ] Worker: unique stats
 - [ ] Melee attack, hit detection, damage dealing
 - [ ] Worker death and respawn
 - [ ] **Military victory**: enemy King killed → opposing team wins
-- [ ] Game over screen
+- [ ] Game over screen → back to lobby
 
 ### Stage 3 — Economic
 - [ ] Resource spawns on the map
@@ -134,23 +137,18 @@ The game ends when either condition is met.
 - [ ] Bot added manually via "Add Bot" button in lobby
 - [ ] Basic behavior: don't fall into pits, don't get stuck on walls
 
-### Stage 5 — Lobby and Matchmaking
-- [ ] Lobby screen: room list, create / join
-- [ ] Role selection before start
-- [ ] Countdown before round begins
-
-### Stage 6 — UI / HUD
+### Stage 5 — UI / HUD
 - [ ] HUD: team health, resource score, timer
 - [ ] Win / lose screen
 - [ ] Rematch button
 
-### Stage 7 — Graphics and Sound
+### Stage 6 — Graphics and Sound
 - [ ] Pixel art sprites: King idle/run/jump/attack, Worker idle/run/jump/carry
 - [ ] Map in Tiled → JSON export → load into game
 - [ ] Animations from spritesheets
 - [ ] Sounds: footsteps, hit, resource pickup, victory
 
-### Stage 8 — Polish
+### Stage 7 — Polish
 - [ ] Client-side prediction (if needed)
 - [ ] Stat balance (HP, damage, speed)
 - [ ] Server deployment

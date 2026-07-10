@@ -25,3 +25,5 @@ scripts/**/*.js
 scripts/**/*.js.map
 .playwright-mcp/
 screenshots/
+.opencode/skills/
+doc/phaser-skills/

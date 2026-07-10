@@ -39,11 +39,15 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
   body.vy += GRAVITY * dt;
 
   body.x += body.vx * dt;
-  resolveCollision(body, map, true);
+  resolveHorizontal(body, map);
 
   body.y += body.vy * dt;
   body.onGround = false;
-  resolveCollision(body, map, false);
+  if (body.vy >= 0) {
+    resolveGround(body, map);
+  } else {
+    resolveCeiling(body, map);
+  }
 
   if (body.y > MAP_HEIGHT) {
     body.y = MAP_HEIGHT - body.height;
@@ -54,51 +58,56 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
   if (body.x > MAP_WIDTH - body.width) body.x = MAP_WIDTH - body.width;
 }
 
-function resolveCollision(body: EntityBody, map: MapData, horizontal: boolean): void {
-  const left = Math.floor(body.x / TILE_SIZE);
-  const right = Math.floor((body.x + body.width) / TILE_SIZE);
+function resolveHorizontal(body: EntityBody, map: MapData): void {
   const top = Math.floor(body.y / TILE_SIZE);
-  const bottom = Math.floor((body.y + body.height) / TILE_SIZE);
+  const bottom = Math.floor((body.y + body.height - 1) / TILE_SIZE);
 
-  let bestTile: { tx: number; ty: number } | null = null;
-
-  for (let ty = top; ty <= bottom; ty++) {
-    for (let tx = left; tx <= right; tx++) {
-      if (!map.isSolid(tx, ty)) continue;
-      if (!bestTile) {
-        bestTile = { tx, ty };
-        continue;
+  if (body.vx > 0) {
+    const right = Math.floor((body.x + body.width) / TILE_SIZE);
+    for (let ty = top; ty <= bottom; ty++) {
+      if (map.isSolid(right, ty)) {
+        body.x = right * TILE_SIZE - body.width;
+        body.vx = 0;
+        return;
       }
-      if (horizontal) {
-        if (body.vx > 0 && tx < bestTile.tx) bestTile = { tx, ty };
-        if (body.vx < 0 && tx > bestTile.tx) bestTile = { tx, ty };
-      } else {
-        if (body.vy > 0 && ty < bestTile.ty) bestTile = { tx, ty };
-        if (body.vy < 0 && ty > bestTile.ty) bestTile = { tx, ty };
+    }
+  } else if (body.vx < 0) {
+    const left = Math.floor(body.x / TILE_SIZE);
+    for (let ty = top; ty <= bottom; ty++) {
+      if (map.isSolid(left, ty)) {
+        body.x = (left + 1) * TILE_SIZE;
+        body.vx = 0;
+        return;
       }
     }
   }
+}
 
-  if (!bestTile) return;
+function resolveGround(body: EntityBody, map: MapData): void {
+  const bottom = Math.floor((body.y + body.height) / TILE_SIZE);
+  const left = Math.floor(body.x / TILE_SIZE);
+  const right = Math.floor((body.x + body.width - 1) / TILE_SIZE);
 
-  const tileX = bestTile.tx * TILE_SIZE;
-  const tileY = bestTile.ty * TILE_SIZE;
-
-  if (horizontal) {
-    if (body.vx > 0) {
-      body.x = tileX - body.width;
-    } else {
-      body.x = tileX + TILE_SIZE;
-    }
-    body.vx = 0;
-  } else {
-    if (body.vy > 0) {
-      body.y = tileY - body.height;
+  for (let tx = left; tx <= right; tx++) {
+    if (map.isSolid(tx, bottom)) {
+      body.y = bottom * TILE_SIZE - body.height;
       body.vy = 0;
       body.onGround = true;
-    } else {
-      body.y = tileY + TILE_SIZE;
+      return;
+    }
+  }
+}
+
+function resolveCeiling(body: EntityBody, map: MapData): void {
+  const top = Math.floor(body.y / TILE_SIZE);
+  const left = Math.floor(body.x / TILE_SIZE);
+  const right = Math.floor((body.x + body.width - 1) / TILE_SIZE);
+
+  for (let tx = left; tx <= right; tx++) {
+    if (map.isSolid(tx, top)) {
+      body.y = (top + 1) * TILE_SIZE;
       body.vy = 0;
+      return;
     }
   }
 }
