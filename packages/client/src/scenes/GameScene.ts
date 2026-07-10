@@ -87,8 +87,13 @@ export class GameScene extends Phaser.Scene {
         this.playerDisplays.set(sessionId, display);
       }
 
-      display.rect.x = player.x;
-      display.rect.y = player.y;
+      const rSize = player.role === "king" ? TILE_SIZE + 4 : PLAYER_SIZE;
+      const half = PLAYER_SIZE / 2;
+      const cx = player.x + half;
+      const cy = player.y + half;
+
+      display.rect.x = cx;
+      display.rect.y = cy;
 
       display.lastAttack = Date.now();
 
@@ -98,10 +103,7 @@ export class GameScene extends Phaser.Scene {
         display.rect.setStrokeStyle(0);
       }
 
-      const size = player.role === "king"
-        ? TILE_SIZE + 4
-        : PLAYER_SIZE;
-      display.rect.setSize(size, size);
+      display.rect.setSize(rSize, rSize);
       display.rect.setOrigin(0.5);
 
       if (player.role === "king") {
@@ -111,25 +113,25 @@ export class GameScene extends Phaser.Scene {
       }
 
       const hpPercent = player.hp / Math.max(player.maxHp, 1);
-      const barWidth = size;
+      const barWidth = rSize;
       const barHeight = 4;
       const barOffset = 2;
 
-      display.hpBg.x = player.x;
-      display.hpBg.y = player.y - size / 2 - barHeight - barOffset;
+      display.hpBg.x = cx;
+      display.hpBg.y = cy - rSize / 2 - barHeight - barOffset;
       display.hpBg.width = barWidth;
       display.hpBg.height = barHeight;
       display.hpBg.setVisible(true);
 
-      display.hpBar.x = player.x - barWidth / 2;
-      display.hpBar.y = player.y - size / 2 - barHeight - barOffset;
+      display.hpBar.x = cx - barWidth / 2;
+      display.hpBar.y = cy - rSize / 2 - barHeight - barOffset;
       display.hpBar.width = Math.max(0, barWidth * hpPercent);
       display.hpBar.height = barHeight;
       display.hpBar.setFillStyle(hpPercent > 0.5 ? 0x44cc44 : hpPercent > 0.25 ? 0xcccc44 : 0xcc4444);
       display.hpBar.setVisible(true);
 
-      display.roleLabel.x = player.x;
-      display.roleLabel.y = player.y + size / 2 + 2;
+      display.roleLabel.x = cx;
+      display.roleLabel.y = cy + rSize / 2 + 2;
       display.roleLabel.setText(player.role === "king" ? "K" : "W");
       display.roleLabel.setVisible(player.alive);
 
