@@ -16,6 +16,10 @@ export const WORKER_SPEED = 300;
 export const WIN_SCORE = 5;
 export const ATTACK_RANGE = 32;
 export const ATTACK_COOLDOWN = 500;
+export const RESPAWN_TIME = 3000;
+export const COUNTDOWN_DURATION = 5;
+
+export const ATTACK_KEYS = ["j", "о"];
 
 export const MAP_WIDTH = 1184;
 export const MAP_HEIGHT = 800;

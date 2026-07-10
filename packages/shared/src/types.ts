@@ -8,10 +8,13 @@ export enum Role {
   Worker = "worker",
 }
 
+export type GamePhase = "lobby" | "countdown" | "playing" | "gameover";
+
 export interface InputPayload {
   left: boolean;
   right: boolean;
   jump: boolean;
+  attack: boolean;
 }
 
 export interface EntityState {

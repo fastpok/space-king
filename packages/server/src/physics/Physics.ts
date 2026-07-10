@@ -1,4 +1,4 @@
-import { TILE_SIZE, PLAYER_SIZE, GRAVITY, MOVE_SPEED, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT } from "@slayer-king/shared";
+import { TILE_SIZE, PLAYER_SIZE, GRAVITY, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT, KING_SPEED, WORKER_SPEED, KING_HP, WORKER_HP, KING_DAMAGE, WORKER_DAMAGE } from "@slayer-king/shared";
 import type { MapData } from "../map/MapData";
 
 export interface EntityBody {
@@ -10,25 +10,47 @@ export interface EntityBody {
   width: number;
   height: number;
   onGround: boolean;
+  role: "king" | "worker";
+  hp: number;
+  maxHp: number;
+  damage: number;
+  moveSpeed: number;
+  attackCooldown: number;
+  facingRight: boolean;
+  respawnTimer: number;
+  spawnX: number;
+  spawnY: number;
 }
 
-export function createBody(id: string, x: number, y: number): EntityBody {
+export function createBody(id: string, x: number, y: number, role: "king" | "worker"): EntityBody {
   return {
-    id,
-    x,
-    y,
-    vx: 0,
-    vy: 0,
-    width: PLAYER_SIZE,
-    height: PLAYER_SIZE,
+    id, x, y,
+    vx: 0, vy: 0,
+    width: PLAYER_SIZE, height: PLAYER_SIZE,
     onGround: false,
+    role,
+    hp: role === "king" ? KING_HP : WORKER_HP,
+    maxHp: role === "king" ? KING_HP : WORKER_HP,
+    damage: role === "king" ? KING_DAMAGE : WORKER_DAMAGE,
+    moveSpeed: role === "king" ? KING_SPEED : WORKER_SPEED,
+    attackCooldown: 0,
+    facingRight: x < MAP_WIDTH / 2,
+    respawnTimer: 0,
+    spawnX: x,
+    spawnY: y,
   };
 }
 
-export function applyInput(body: EntityBody, input: { left: boolean; right: boolean; jump: boolean }): void {
-  if (input.left) body.vx = -MOVE_SPEED;
-  else if (input.right) body.vx = MOVE_SPEED;
-  else body.vx = 0;
+export function applyInput(body: EntityBody, input: { left: boolean; right: boolean; jump: boolean; attack: boolean }): void {
+  if (input.left) {
+    body.vx = -body.moveSpeed;
+    body.facingRight = false;
+  } else if (input.right) {
+    body.vx = body.moveSpeed;
+    body.facingRight = true;
+  } else {
+    body.vx = 0;
+  }
 
   if (input.jump && body.onGround) {
     body.vy = JUMP_VELOCITY;

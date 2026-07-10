@@ -114,17 +114,17 @@ The game ends when either condition is met.
 - [x] Fixed `dt` in ms → s, added map boundaries, added RU layout (ЦФЫВ)
 - [x] Client MapRenderer draws platform tiles from shared map layout
 
-### Stage 2 — Menu, Lobby, Roles and Military
-- [ ] Main menu screen (title, "Play" button)
-- [ ] Lobby screen: room list, create / join, player list
-- [ ] Role selection in lobby (King / Worker) before game starts
-- [ ] Countdown before round begins
-- [ ] King: unique stats (HP, speed, damage)
-- [ ] Worker: unique stats
-- [ ] Melee attack, hit detection, damage dealing
-- [ ] Worker death and respawn
-- [ ] **Military victory**: enemy King killed → opposing team wins
-- [ ] Game over screen → back to lobby
+### Stage 2 — Menu, Lobby, Roles and Military ✅
+- [x] Main menu screen (title, "Play" button)
+- [x] Lobby screen: room list, create / join, player list
+- [x] Role selection in lobby (King / Worker) before game starts
+- [x] Countdown before round begins
+- [x] King: unique stats (HP, speed, damage)
+- [x] Worker: unique stats
+- [x] Melee attack, hit detection, damage dealing
+- [x] Worker death and respawn
+- [x] **Military victory**: enemy King killed → opposing team wins
+- [x] Game over screen → back to lobby
 
 ### Stage 3 — Economic
 - [ ] Resource spawns on the map
