@@ -20,17 +20,19 @@ export class InputManager {
     this.jumpKeys = jumpKeys;
 
     this.onKeyDown = (e: KeyboardEvent) => {
-      if (GAME_KEYS.has(e.key)) {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (GAME_KEYS.has(key)) {
         e.preventDefault();
       }
-      this.keys.set(e.key, true);
+      this.keys.set(key, true);
     };
 
     this.onKeyUp = (e: KeyboardEvent) => {
-      if (GAME_KEYS.has(e.key)) {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (GAME_KEYS.has(key)) {
         e.preventDefault();
       }
-      this.keys.set(e.key, false);
+      this.keys.set(key, false);
     };
 
     window.addEventListener("keydown", this.onKeyDown);
