@@ -60,30 +60,45 @@ function resolveCollision(body: EntityBody, map: MapData, horizontal: boolean): 
   const top = Math.floor(body.y / TILE_SIZE);
   const bottom = Math.floor((body.y + body.height - 1) / TILE_SIZE);
 
+  let bestTile: { tx: number; ty: number } | null = null;
+
   for (let ty = top; ty <= bottom; ty++) {
     for (let tx = left; tx <= right; tx++) {
       if (!map.isSolid(tx, ty)) continue;
-
-      const tileX = tx * TILE_SIZE;
-      const tileY = ty * TILE_SIZE;
-
-      if (horizontal) {
-        if (body.vx > 0) {
-          body.x = tileX - body.width;
-        } else if (body.vx < 0) {
-          body.x = tileX + TILE_SIZE;
-        }
-        body.vx = 0;
-      } else {
-        if (body.vy > 0) {
-          body.y = tileY - body.height;
-          body.vy = 0;
-          body.onGround = true;
-        } else if (body.vy < 0) {
-          body.y = tileY + TILE_SIZE;
-          body.vy = 0;
-        }
+      if (!bestTile) {
+        bestTile = { tx, ty };
+        continue;
       }
+      if (horizontal) {
+        if (body.vx > 0 && tx < bestTile.tx) bestTile = { tx, ty };
+        if (body.vx < 0 && tx > bestTile.tx) bestTile = { tx, ty };
+      } else {
+        if (body.vy > 0 && ty < bestTile.ty) bestTile = { tx, ty };
+        if (body.vy < 0 && ty > bestTile.ty) bestTile = { tx, ty };
+      }
+    }
+  }
+
+  if (!bestTile) return;
+
+  const tileX = bestTile.tx * TILE_SIZE;
+  const tileY = bestTile.ty * TILE_SIZE;
+
+  if (horizontal) {
+    if (body.vx > 0) {
+      body.x = tileX - body.width;
+    } else {
+      body.x = tileX + TILE_SIZE;
+    }
+    body.vx = 0;
+  } else {
+    if (body.vy > 0) {
+      body.y = tileY - body.height;
+      body.vy = 0;
+      body.onGround = true;
+    } else {
+      body.y = tileY + TILE_SIZE;
+      body.vy = 0;
     }
   }
 }
