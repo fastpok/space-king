@@ -16,7 +16,7 @@ normal play, not edge cases.
   `PLAYER_SIZE / 2` when positioning — mirror how `MapRenderer.ts` already
   offsets tiles by `TILE_SIZE / 2`.
 
-- [ ] **Unvalidated network input** — [`packages/server/src/rooms/GameRoom.ts:24`](../packages/server/src/rooms/GameRoom.ts#L24)
+  - [x] **Unvalidated network input** — [`packages/server/src/rooms/GameRoom.ts:24`](../packages/server/src/rooms/GameRoom.ts#L24)
   The `"input"` message is stored and later dereferenced with no runtime
   shape check; a malformed or `null` payload can throw inside the 60Hz
   simulation loop and take down the room for every player.
