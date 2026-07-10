@@ -131,29 +131,32 @@ The game ends when either condition is met.
 - [x] FPS counter overlay on all scenes
 - [x] Snake case (no)
 
-### Stage 3 — Economic
+### Stage 3 — Deployment
+- [ ] Server deployment (Fly.io / Railway / VPS)
+- [ ] Client deployment to static hosting (Vercel / Netlify / GitHub Pages)
+- [ ] Production-ready configuration (env vars, CORS, HTTPS)
+
+### Stage 4 — Economic
 - [ ] Resource spawns on the map
 - [ ] Worker picks up a resource (visual "carrying" state)
 - [ ] Worker delivers resource to base → team score +1
 - [ ] **Economic victory**: N resources collected → win
 
-### Stage 4 — Bots
+### Stage 5 — Bots
 - [ ] BotBrain: finite state machine (idle → patrol → chase → attack / collect)
 - [ ] Bot added manually via "Add Bot" button in lobby
 - [ ] Basic behavior: don't fall into pits, don't get stuck on walls
 
-### Stage 5 — UI / HUD
+### Stage 6 — UI / HUD
 - [ ] HUD: team health, resource score, timer
 - [ ] Win / lose screen
 - [ ] Rematch button
 
-### Stage 6 — Graphics and Sound
+### Stage 7 — Graphics and Sound
 - [ ] Pixel art sprites: King idle/run/jump/attack, Worker idle/run/jump/carry
 - [ ] Map in Tiled → JSON export → load into game
 - [ ] Animations from spritesheets
 - [ ] Sounds: footsteps, hit, resource pickup, victory
 
-### Stage 7 — Polish
+### Stage 8 — Polish
 - [ ] Stat balance (HP, damage, speed)
-- [ ] Server deployment
-- [ ] Client deployment to static hosting
