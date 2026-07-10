@@ -32,7 +32,7 @@ normal play, not edge cases.
   take the one with minimum penetration (nearest edge), or scan tiles in the
   direction of travel and break on the first solid hit.
 
-- [ ] **Case-sensitive key matching** — [`packages/client/src/input/InputManager.ts:42`](../packages/client/src/input/InputManager.ts#L42)
+  - [x] **Case-sensitive key matching** — [`packages/client/src/input/InputManager.ts:42`](../packages/client/src/input/InputManager.ts#L42)
   Keys are matched by raw `KeyboardEvent.key`, which changes case under
   Shift/CapsLock, so a keydown/keyup pair can mismatch and leave movement
   stuck. Especially relevant given the project's RU-layout support
