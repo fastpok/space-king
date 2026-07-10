@@ -65,8 +65,8 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     this.mapRenderer = new MapRenderer(this);
-    this.mapRenderer.create();
     this.map = createTestMap();
+    this.mapRenderer.create(this.map);
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],
@@ -114,8 +114,7 @@ export class GameScene extends Phaser.Scene {
       this.tickAccumulator -= FIXED_DT_MS;
 
       const input = this.inputManager.getState();
-      applyInput(this.localBody, input);
-      stepPhysics(this.localBody, this.map, TICK_RATE);
+      this.stepOnce(input);
 
       const pending: PendingInput = { seq: ++this.inputSeq, ...input };
       this.pendingInputs.push(pending);
@@ -167,14 +166,6 @@ export class GameScene extends Phaser.Scene {
 
       display.roleLabel.x = centerX;
       display.roleLabel.y = display.rect.y + rSize + 2;
-
-      if (sessionId === this.room.sessionId) {
-        const player = this.room.state.players.get(sessionId);
-        if (player) {
-          display.serverGhost.x = player.x;
-          display.serverGhost.y = player.y;
-        }
-      }
     }
   }
 
@@ -208,6 +199,8 @@ export class GameScene extends Phaser.Scene {
       if (isLocal) {
         this.reconcileLocalPlayer(player.x, player.y, player.vy, player.lastProcessedInputSeq);
         display.serverGhost.setVisible(true);
+        display.serverGhost.x = player.x;
+        display.serverGhost.y = player.y;
         if (!this.localBody) {
           display.buffer.push({ x: player.x, y: player.y, ts: now });
           while (display.buffer.length > MAX_BUFFER) {
@@ -285,9 +278,13 @@ export class GameScene extends Phaser.Scene {
     this.localBody.vy = serverVy;
 
     for (const input of this.pendingInputs) {
-      applyInput(this.localBody, input);
-      stepPhysics(this.localBody, this.map, TICK_RATE);
+      this.stepOnce(input);
     }
+  }
+
+  private stepOnce(input: InputState) {
+    applyInput(this.localBody!, input);
+    stepPhysics(this.localBody!, this.map, TICK_RATE);
   }
 
   private createPlayerDisplay(role: string): PlayerDisplay {
