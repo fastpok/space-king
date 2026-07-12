@@ -22,7 +22,7 @@ export class BootScene extends Phaser.Scene {
       const isLocalhost = location.hostname === "localhost";
       const url = isLocalhost
         ? "ws://localhost:2567"
-        : `wss://${location.hostname}:18443`;
+        : `wss://${location.host}`;
       const client = new Client(url);
       this.scene.start("LobbyScene", { client });
     } catch {
