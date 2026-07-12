@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { getSettings } from "../settings";
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -6,7 +7,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.launch("FpsScene");
+    if (getSettings().showFps && !this.scene.isActive("FpsScene")) {
+      this.scene.launch("FpsScene");
+    }
+
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
@@ -42,7 +46,26 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start("BootScene");
     });
 
-    this.add.text(cx, cy + 120, "Made with Phaser 4 + Colyseus", {
+    const settingsBtn = this.add.text(cx, cy + 100, "[ SETTINGS ]", {
+      fontSize: "22px",
+      color: "#44aaff",
+      fontFamily: "monospace",
+      fontStyle: "bold",
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    settingsBtn.on("pointerover", () => {
+      settingsBtn.setColor("#88ccff");
+    });
+
+    settingsBtn.on("pointerout", () => {
+      settingsBtn.setColor("#44aaff");
+    });
+
+    settingsBtn.on("pointerdown", () => {
+      this.scene.start("SettingsScene");
+    });
+
+    this.add.text(cx, cy + 140, "Made with Phaser 4 + Colyseus", {
       fontSize: "12px",
       color: "#556677",
       fontFamily: "monospace",

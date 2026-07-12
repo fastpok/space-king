@@ -14,6 +14,7 @@ import {
 } from "@slayer-king/shared";
 import { InputManager, type InputState } from "../input/InputManager";
 import { MapRenderer } from "../render/MapRenderer";
+import { getSettings } from "../settings";
 
 const INTERP_DELAY = 50;
 const MAX_BUFFER = 120;
@@ -198,9 +199,13 @@ export class GameScene extends Phaser.Scene {
 
       if (isLocal) {
         this.reconcileLocalPlayer(player.x, player.y, player.vy, player.lastProcessedInputSeq);
-        display.serverGhost.setVisible(true);
-        display.serverGhost.x = player.x;
-        display.serverGhost.y = player.y;
+        if (getSettings().showServerGhost) {
+          display.serverGhost.setVisible(true);
+          display.serverGhost.x = player.x;
+          display.serverGhost.y = player.y;
+        } else {
+          display.serverGhost.setVisible(false);
+        }
         if (!this.localBody) {
           display.buffer.push({ x: player.x, y: player.y, ts: now });
           while (display.buffer.length > MAX_BUFFER) {

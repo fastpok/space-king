@@ -141,27 +141,34 @@ The game ends when either condition is met.
 - [x] First deploy: `git clone`, `docker compose up -d --build`
 - [x] Update command: `git pull && docker compose up -d --build`
 
-### Stage 4 — Economic
-- [ ] Resource spawns on the map
-- [ ] Worker picks up a resource (visual "carrying" state)
-- [ ] Worker delivers resource to base → team score +1
-- [ ] **Economic victory**: N resources collected → win
+### Stage 4 — Settings & Polish ✅
+- [x] Settings screen with toggles (FPS, server ghost)
+- [x] Settings persisted in localStorage (`slayer-king-settings`)
+- [x] FPS counter and server ghost disabled by default
+- [x] FPS counter controlled by setting — show/hide across all scenes
+- [x] Server ghost controlled by setting — show/hide in GameScene
 
-### Stage 5 — Bots
-- [ ] BotBrain: finite state machine (idle → patrol → chase → attack / collect)
-- [ ] Bot added manually via "Add Bot" button in lobby
-- [ ] Basic behavior: don't fall into pits, don't get stuck on walls
-
-### Stage 6 — UI / HUD
+### Stage 5 — UI / HUD
 - [ ] HUD: team health, resource score, timer
 - [ ] Win / lose screen
 - [ ] Rematch button
 
-### Stage 7 — Graphics and Sound
+### Stage 6 — Graphics and Sound
 - [ ] Pixel art sprites: King idle/run/jump/attack, Worker idle/run/jump/carry
 - [ ] Map in Tiled → JSON export → load into game
 - [ ] Animations from spritesheets
 - [ ] Sounds: footsteps, hit, resource pickup, victory
 
-### Stage 8 — Polish
+### Stage 7 — Bots
+- [ ] BotBrain: finite state machine (idle → patrol → chase → attack / collect)
+- [ ] Bot added manually via "Add Bot" button in lobby
+- [ ] Basic behavior: don't fall into pits, don't get stuck on walls
+
+### Stage 8 — Economic
+- [ ] Resource spawns on the map
+- [ ] Worker picks up a resource (visual "carrying" state)
+- [ ] Worker delivers resource to base → team score +1
+- [ ] **Economic victory**: N resources collected → win
+
+### Stage 9 — Polish & Balance
 - [ ] Stat balance (HP, damage, speed)

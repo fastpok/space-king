@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { getSettings } from "../settings";
 
 export class FpsScene extends Phaser.Scene {
   private fpsText!: Phaser.GameObjects.Text;
@@ -16,10 +17,16 @@ export class FpsScene extends Phaser.Scene {
       padding: { x: 4, y: 2 },
     });
     this.fpsText.setDepth(1000);
-    this.fpsText.setScrollFactor(0);
+    this.fpsText.setVisible(getSettings().showFps);
   }
 
   update() {
+    if (!getSettings().showFps) {
+      this.fpsText.setVisible(false);
+      return;
+    }
+    this.fpsText.setVisible(true);
+
     const fps = Math.round(this.game.loop.actualFps);
     this.fpsText.setText(`FPS: ${fps}`);
 
