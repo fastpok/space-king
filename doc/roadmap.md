@@ -137,7 +137,7 @@ The game ends when either condition is met.
 - [x] nginx.conf — static serve, WebSocket proxy, `/rooms` proxy
 - [x] docker-compose.yml — server + nginx services
 - [x] DNS: A-record `slayer-king.fastpok.ru` → VPS IP
-- [ ] HTTPS: certbot on VPS host, certs mounted into nginx
+- [x] HTTPS: add subdomain to existing cert, configure host nginx proxy → docker nginx:8080
 - [ ] First deploy: `git clone`, `docker compose up -d --build`
 - [ ] Update command: `git pull && docker compose up -d --build`
 

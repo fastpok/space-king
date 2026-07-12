@@ -3,86 +3,112 @@
 ## Architecture
 
 ```
-Browser → https://slayer-king.fastpok.ru
+Browser → https://slayer-king.fastpok.ru (443)
               │
-        ┌─────▼──────┐
-        │   nginx     │  ports 80/443 (public)
-        │  container   │
-        └──┬──────┬───┘
-           │      │
-  static   │      │  proxy: WS + /rooms
-  files    │      │  → http://server:2567
-           │  ┌───▼────────┐
-           │  │  server    │  internal docker network only
-           │  │ container  │  port 2567 not exposed
-           │  └────────────┘
-           │
-  /usr/share/nginx/html/
-  (Vite build: client/dist/)
+        ┌─────▼──────────────────┐
+        │  host nginx (VPS)       │  SSL termination, certbot
+        │  proxy → 127.0.0.1:8080 │  WebSocket upgrade passthrough
+        └──────┬──────────────────┘
+               │
+        ┌──────▼─────────────────┐
+        │  docker nginx :8080     │  SPA static files
+        │  static + WS proxy     │  proxy /rooms + WS → server:2567
+        └──────┬─────────────────┘
+               │ → http://server:2567
+        ┌──────▼──────┐
+        │  server      │  Colyseus game server (internal)
+        └─────────────┘
 ```
 
-- **nginx container** — serves client SPA (`client/dist/`), proxies WebSocket connections and `/rooms` endpoint to server.
-- **server container** — Colyseus + Express, authoritative game logic. Internal only, no public port.
+SSL terminates at host nginx. Docker nginx handles port 80 (mapped to host 8080) — no SSL inside containers, no cert volumes.
 
-The client auto-detects the WebSocket URL from `window.location` (`BootScene.ts`). No hardcoded URLs in production.
+## Docker
 
-## Dockerfile
+### Dockerfile
 
 Multi-stage build:
 
 | Stage | Base image | Purpose |
 |---|---|---|
-| `builder` | `node:22-alpine` | `pnpm install` + `pnpm run build` (shared → server → client) |
-| `server` | `node:22-alpine` | Production deps only + `packages/server/dist/` + `packages/shared/dist/` |
-| `nginx` | `nginx:alpine` | `packages/client/dist/` → `/usr/share/nginx/html/` + `nginx.conf` |
+| `builder` | `node:22-alpine` | `pnpm install` + `pnpm run build` |
+| `server` | `node:22-alpine` | Production deps + `dist/` |
+| `nginx` | `nginx:alpine` | Client `dist/` + `nginx.conf` |
 
-## docker-compose.yml
+### docker-compose.yml
 
-```yaml
-services:
-  server:    # internal, no public port
-  nginx:     # ports 80:80 (and 443 after certbot)
-```
+- **server** — internal, no public ports
+- **nginx** — `8080:80`, depends_on server
 
-Both restart `unless-stopped`, nginx `depends_on` server.
-
-## nginx.conf
+### nginx.conf (in container)
 
 - `/rooms` → proxy_pass `http://server:2567`
-- `/` — if WebSocket upgrade header present → proxy to server; otherwise serve static files via `try_files`
-- HTTPS setup: after certbot, add `listen 443 ssl`, cert paths, redirect 80→443 (instructions in config comments)
+- `/` — WebSocket upgrade → proxy to server; otherwise serve static files
 
-## BootScene — URL resolution
+## Host nginx
 
-```ts
-const isLocalhost = location.hostname === "localhost";
-const url = isLocalhost
-  ? "ws://localhost:2567"
-  : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+Config lives in `/etc/nginx/sites-available/slayer-king.fastpok.ru` (created by certbot, WebSocket proxy added manually).
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    server_name slayer-king.fastpok.ru;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/slayer-king.fastpok.ru/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/slayer-king.fastpok.ru/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+}
+
+server {
+    if ($host = slayer-king.fastpok.ru) {
+        return 301 https://$host$request_uri;
+    }
+
+    listen 80;
+    server_name slayer-king.fastpok.ru;
+    return 404; # managed by Certbot
+}
 ```
 
-- Dev: `ws://localhost:2567`
-- Prod: `wss://slayer-king.fastpok.ru`
+## HTTPS
+
+Certbot created a separate certificate for the subdomain:
+
+```bash
+sudo certbot --nginx -d slayer-king.fastpok.ru
+```
+
+Certificate: `/etc/letsencrypt/live/slayer-king.fastpok.ru/`
+
+Auto-renewal via cron: `0 0,12 * * * ... certbot renew -q`
 
 ## Deploy
 
 ### First time
 
 ```bash
-# On VPS
 git clone <repo-url> /app/slayer-king
-cd /app/slayer-king
+cd ~/slayer-king
 
-# DNS: A-record slayer-king.fastpok.ru → VPS IP (done once in DNS panel)
+# HTTPS via certbot (one-time)
+sudo certbot --nginx -d slayer-king.fastpok.ru
 
-# HTTPS (once)
-certbot certonly --standalone -d slayer-king.fastpok.ru
-
-# Add to docker-compose.yml:
-#   nginx volumes: ["/etc/letsencrypt:/etc/letsencrypt:ro"]
-#   nginx ports: ["80:80", "443:443"]
-
-# Uncomment SSL section in nginx.conf (listen 443, cert paths, 80→443 redirect)
+# Add proxy_pass + WebSocket upgrade to the generated config
+# (see Host nginx section above)
 
 docker compose up -d --build
 ```
@@ -90,6 +116,6 @@ docker compose up -d --build
 ### Update
 
 ```bash
-cd /app/slayer-king
+cd ~/slayer-king
 git pull && docker compose up -d --build
 ```
