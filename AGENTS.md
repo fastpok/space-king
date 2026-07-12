@@ -49,3 +49,4 @@ pnpm run dev              # start both concurrently (requires build:shared)
 ## Git
 - Write commits in English.
 - Keep commits focused and small.
+- **Never commit or push without explicit user confirmation.** Ask the user before each commit/push.
