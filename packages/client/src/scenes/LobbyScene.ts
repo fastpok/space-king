@@ -33,11 +33,11 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const cx = this.scale.width / 2;
 
-    const backBtn = this.add.text(12, 12, "< BACK", {
-      fontSize: "14px",
+    const backBtn = this.add.text(cx, this.scale.height - 30, "[ BACK ]", {
+      fontSize: "18px",
       color: "#667788",
       fontFamily: "monospace",
-    }).setInteractive({ useHandCursor: true });
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
     backBtn.on("pointerover", () => backBtn.setColor("#99aabb"));
     backBtn.on("pointerout", () => backBtn.setColor("#667788"));
