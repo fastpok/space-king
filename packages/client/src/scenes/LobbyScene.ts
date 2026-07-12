@@ -114,7 +114,7 @@ export class LobbyScene extends Phaser.Scene {
     this.roomListTexts = [];
 
     try {
-      const res = await fetch("http://localhost:2567/rooms");
+      const res = await fetch("/rooms");
       const rooms: RoomInfo[] = await res.json();
 
       if (rooms.length === 0) {
