@@ -148,27 +148,33 @@ The game ends when either condition is met.
 - [x] FPS counter controlled by setting — show/hide across all scenes
 - [x] Server ghost controlled by setting — show/hide in GameScene
 
-### Stage 5 — UI / HUD
+### Stage 5 — Character Sprites & Animations
+- [ ] Sprite sheets for King (idle, walk, jump, fall, attack)
+- [ ] Sprite sheets for Worker (idle, walk, jump, fall, attack)
+- [ ] Load spritesheets in BootScene via `this.load.spritesheet()`
+- [ ] Replace colored rectangles with `Sprite` game objects in GameScene
+- [ ] Animation state machine: play `idle`/`walk`/`jump`/`fall`/`attack` based on velocity and input
+- [ ] Flip sprites horizontally based on movement direction (`flipX`)
+
+### Stage 6 — Map & Sound
+- [ ] Map in Tiled → JSON export → load into game
+- [ ] Sounds: footsteps, hit, resource pickup, victory
+
+### Stage 7 — UI / HUD
 - [ ] HUD: team health, resource score, timer
 - [ ] Win / lose screen
 - [ ] Rematch button
 
-### Stage 6 — Graphics and Sound
-- [ ] Pixel art sprites: King idle/run/jump/attack, Worker idle/run/jump/carry
-- [ ] Map in Tiled → JSON export → load into game
-- [ ] Animations from spritesheets
-- [ ] Sounds: footsteps, hit, resource pickup, victory
-
-### Stage 7 — Bots
+### Stage 8 — Bots
 - [ ] BotBrain: finite state machine (idle → patrol → chase → attack / collect)
 - [ ] Bot added manually via "Add Bot" button in lobby
 - [ ] Basic behavior: don't fall into pits, don't get stuck on walls
 
-### Stage 8 — Economic
+### Stage 9 — Economic
 - [ ] Resource spawns on the map
 - [ ] Worker picks up a resource (visual "carrying" state)
 - [ ] Worker delivers resource to base → team score +1
 - [ ] **Economic victory**: N resources collected → win
 
-### Stage 9 — Polish & Balance
+### Stage 10 — Polish & Balance
 - [ ] Stat balance (HP, damage, speed)
