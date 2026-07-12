@@ -131,15 +131,15 @@ The game ends when either condition is met.
 - [x] FPS counter overlay on all scenes
 - [x] Snake case (no)
 
-### Stage 3 — Deployment
+### Stage 3 — Deployment ✅
 - [x] BootScene auto-detect server URL from `window.location`
 - [x] Dockerfile — multi-stage build (shared+server+client → server + nginx images)
-- [x] nginx.conf — static serve, WebSocket proxy, `/rooms` proxy
+- [x] nginx.conf — static serve, WebSocket proxy, `/rooms` proxy, `/matchmake` proxy
 - [x] docker-compose.yml — server + nginx services
 - [x] DNS: A-record `slayer-king.fastpok.ru` → VPS IP
-- [x] HTTPS: add subdomain to existing cert, configure host nginx proxy → docker nginx:8080
-- [ ] First deploy: `git clone`, `docker compose up -d --build`
-- [ ] Update command: `git pull && docker compose up -d --build`
+- [x] HTTPS: certbot cert, host nginx on 18443 (443 in use by xray) proxy → docker nginx:8080
+- [x] First deploy: `git clone`, `docker compose up -d --build`
+- [x] Update command: `git pull && docker compose up -d --build`
 
 ### Stage 4 — Economic
 - [ ] Resource spawns on the map

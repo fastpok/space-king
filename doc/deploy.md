@@ -3,16 +3,17 @@
 ## Architecture
 
 ```
-Browser → https://slayer-king.fastpok.ru (443)
+Browser → https://slayer-king.fastpok.ru:18443
               │
         ┌─────▼──────────────────┐
         │  host nginx (VPS)       │  SSL termination, certbot
+        │  listen 18443 ssl       │  (443 in use by xray)
         │  proxy → 127.0.0.1:8080 │  WebSocket upgrade passthrough
         └──────┬──────────────────┘
                │
         ┌──────▼─────────────────┐
         │  docker nginx :8080     │  SPA static files
-        │  static + WS proxy     │  proxy /rooms + WS → server:2567
+        │  static + WS + API     │  proxy /rooms, /matchmake, WS → server:2567
         └──────┬─────────────────┘
                │ → http://server:2567
         ┌──────▼──────┐
@@ -41,8 +42,10 @@ Multi-stage build:
 
 ### nginx.conf (in container)
 
-- `/rooms` → proxy_pass `http://server:2567`
-- `/` — WebSocket upgrade → proxy to server; otherwise serve static files
+- `/rooms` → proxy_pass `http://server:2567` (room list API)
+- `/matchmake` → proxy_pass `http://server:2567` (Colyseus SDK matchmaking)
+- `/` — proxy headers at location level; `if ($http_upgrade)` triggers `proxy_pass` for WebSocket, otherwise `try_files` serves static
+  - **Important**: `proxy_http_version` and `proxy_set_header` must be at `location` level, not inside `if` block (nginx rejects them there)
 
 ## Host nginx
 
@@ -66,7 +69,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 
-    listen 443 ssl; # managed by Certbot
+    listen 18443 ssl; # managed by Certbot (443 in use by xray)
     ssl_certificate /etc/letsencrypt/live/slayer-king.fastpok.ru/fullchain.pem; # managed by Certbot
     ssl_certificate_key /etc/letsencrypt/live/slayer-king.fastpok.ru/privkey.pem; # managed by Certbot
     include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
