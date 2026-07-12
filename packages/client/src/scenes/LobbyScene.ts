@@ -33,6 +33,22 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const cx = this.scale.width / 2;
 
+    const backBtn = this.add.text(12, 12, "< BACK", {
+      fontSize: "14px",
+      color: "#667788",
+      fontFamily: "monospace",
+    }).setInteractive({ useHandCursor: true });
+
+    backBtn.on("pointerover", () => backBtn.setColor("#99aabb"));
+    backBtn.on("pointerout", () => backBtn.setColor("#667788"));
+    backBtn.on("pointerdown", async () => {
+      if (this.room) {
+        await this.room.leave(true);
+        this.room = undefined;
+      }
+      this.scene.start("MenuScene");
+    });
+
     this.add.text(cx, 30, "LOBBY", {
       fontSize: "36px",
       color: "#ffcc00",
