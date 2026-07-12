@@ -41,6 +41,11 @@ pnpm run dev              # start both concurrently (requires build:shared)
   - Or both: `pnpm run dev &>/tmp/slayer-dev.log &`
 - **Screenshots** from Playwright go to `screenshots/dev/`.
 
+## ESM Imports (Server & Shared)
+- Node.js ESM requires `.js` extensions in relative imports. Always use `./foo.js` — never `./foo`.
+- TypeScript understands `./foo.js` pointing to `./foo.ts` during compilation; the output matchs.
+- This applies to **server** (`packages/server/`) and **shared** (`packages/shared/`). Client is bundled by Vite — extensions optional there.
+
 ## Git
 - Write commits in English.
 - Keep commits focused and small.
