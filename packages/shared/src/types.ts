@@ -5,7 +5,7 @@ export enum Team {
 
 export enum Role {
   King = "king",
-  Worker = "worker",
+  Soldier = "soldier",
 }
 
 export type GamePhase = "lobby" | "countdown" | "playing" | "gameover";

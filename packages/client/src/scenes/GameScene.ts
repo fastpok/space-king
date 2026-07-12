@@ -2,8 +2,15 @@ import Phaser from "phaser";
 import { type Room } from "@colyseus/sdk";
 import {
   type GameRoomState,
-  PLAYER_SIZE,
   TILE_SIZE,
+  KING_HITBOX_WIDTH,
+  KING_HITBOX_HEIGHT,
+  SOLDIER_HITBOX_WIDTH,
+  SOLDIER_HITBOX_HEIGHT,
+  KING_FRAME_WIDTH,
+  KING_FRAME_HEIGHT,
+  SOLDIER_FRAME_WIDTH,
+  SOLDIER_FRAME_HEIGHT,
   TICK_RATE,
   createTestMap,
   createBody,
@@ -107,7 +114,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (!this.localBody) {
-      this.localBody = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, localPlayer.role as "king" | "worker");
+      this.localBody = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, localPlayer.role as "king" | "soldier");
     }
 
     this.tickAccumulator += Math.min(delta, MAX_CATCHUP_MS);
@@ -227,7 +234,7 @@ export class GameScene extends Phaser.Scene {
         display.rect.setStrokeStyle(0);
       }
 
-      const rSize = player.role === "king" ? TILE_SIZE + 4 : PLAYER_SIZE;
+      const rSize = player.role === "king" ? TILE_SIZE + 4 : TILE_SIZE - 2;
       if (display.rect.width !== rSize) {
         display.rect.setSize(rSize, rSize);
         display.serverGhost.setSize(rSize, rSize);
@@ -245,7 +252,7 @@ export class GameScene extends Phaser.Scene {
       display.hpBg.width = barWidth;
       display.hpBar.width = Math.max(0, barWidth * hpPercent);
       display.hpBar.setFillStyle(hpPercent > 0.5 ? 0x44cc44 : hpPercent > 0.25 ? 0xcccc44 : 0xcc4444);
-      display.roleLabel.setText(player.role === "king" ? "K" : "W");
+      display.roleLabel.setText(player.role === "king" ? "K" : "S");
 
       if (player.hp <= 0) {
         display.rect.setAlpha(0.3);
@@ -293,7 +300,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createPlayerDisplay(role: string): PlayerDisplay {
-    const size = role === "king" ? TILE_SIZE : PLAYER_SIZE;
+    const size = role === "king" ? TILE_SIZE : TILE_SIZE - 2;
 
     const rect = this.add.rectangle(0, 0, size, size, 0xffffff);
     rect.setDepth(1);

@@ -15,7 +15,7 @@ export class LobbyScene extends Phaser.Scene {
   private roomListTexts: Phaser.GameObjects.Text[] = [];
   private statusText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
-  private roleSelect?: { kingBtn: Phaser.GameObjects.Text; workerBtn: Phaser.GameObjects.Text };
+  private roleSelect?: { kingBtn: Phaser.GameObjects.Text; soldierBtn: Phaser.GameObjects.Text };
   private readyBtn?: Phaser.GameObjects.Text;
   private refreshBtn?: Phaser.GameObjects.Text;
   private createBtn?: Phaser.GameObjects.Text;
@@ -209,7 +209,7 @@ export class LobbyScene extends Phaser.Scene {
 
   private showRoleUI() {
     this.roleSelect?.kingBtn.destroy();
-    this.roleSelect?.workerBtn.destroy();
+    this.roleSelect?.soldierBtn.destroy();
 
     const cx = this.scale.width / 2;
 
@@ -220,7 +220,7 @@ export class LobbyScene extends Phaser.Scene {
       fontStyle: "bold",
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-    const workerBtn = this.add.text(cx + 90, 220, "[ WORKER ]", {
+    const soldierBtn = this.add.text(cx + 90, 220, "[ SOLDIER ]", {
       fontSize: "18px",
       color: "#44ff44",
       fontFamily: "monospace",
@@ -231,11 +231,11 @@ export class LobbyScene extends Phaser.Scene {
       this.room?.send("selectRole", { role: "king" });
     });
 
-    workerBtn.on("pointerdown", () => {
-      this.room?.send("selectRole", { role: "worker" });
+    soldierBtn.on("pointerdown", () => {
+      this.room?.send("selectRole", { role: "soldier" });
     });
 
-    this.roleSelect = { kingBtn, workerBtn };
+    this.roleSelect = { kingBtn, soldierBtn };
   }
 
   private showReadyButton() {
@@ -283,7 +283,7 @@ export class LobbyScene extends Phaser.Scene {
       const me = state.players.get(this.room.sessionId);
       if (me) {
         this.roleSelect.kingBtn.setColor(me.role === "king" ? "#ffcc00" : "#888888");
-        this.roleSelect.workerBtn.setColor(me.role === "worker" ? "#ffcc00" : "#888888");
+        this.roleSelect.soldierBtn.setColor(me.role === "soldier" ? "#ffcc00" : "#888888");
       }
     }
 
@@ -305,7 +305,7 @@ export class LobbyScene extends Phaser.Scene {
       this.readyBtn?.setVisible(false);
       if (this.roleSelect) {
         this.roleSelect.kingBtn.setVisible(false);
-        this.roleSelect.workerBtn.setVisible(false);
+        this.roleSelect.soldierBtn.setVisible(false);
       }
       if (state.countdown <= 3 && state.countdown > 0) {
         this.countdownText.setColor("#ff4444");

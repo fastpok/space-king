@@ -4,7 +4,7 @@
 
 **Slayer King** is a browser-based 2D platformer PvP game with multiplayer.
 Two teams fight on a symmetrical arena. Each team has a **King** (powerful unit)
-and **Workers** (mobile units for resource gathering).
+and **Soldiers** (mobile units for resource gathering).
 
 Players join a lobby, pick a role, and fight 2v2.
 Bots are added manually as needed ("Add Bot" button in the lobby).
@@ -84,7 +84,7 @@ The game ends when either condition is met.
 | Role | Per team | Description |
 |---|---|---|
 | King | 1 | High HP (10), strong melee attack, slow (200 speed). Primary target for the enemy. |
-| Worker | 1+ | Low HP (3), weak attack, fast (300 speed). Can pick up resources and carry them to base. |
+| Soldier | 1+ | Low HP (3), weak attack, fast (300 speed). Can pick up resources and carry them to base. |
 
 ## Roadmap
 
@@ -109,10 +109,10 @@ The game ends when either condition is met.
 ### Stage 2 — Menu, Lobby, Roles and Military ✅
 - [x] Main menu screen (title, "Play" button)
 - [x] Lobby screen: room list from `GET /rooms`, create / join, refresh
-- [x] Role selection in lobby (King / Worker) before game starts
+- [x] Role selection in lobby (King / Soldier) before game starts
 - [x] Countdown before round begins
 - [x] King: unique stats (HP=10, speed=200, damage=1)
-- [x] Worker: unique stats (HP=3, speed=300, damage=1)
+- [x] Soldier: unique stats (HP=3, speed=300, damage=1)
 - [x] Melee attack (key **J** / **О**), hitbox detection (AABB), cooldown 500ms
 - [x] Death and respawn (3s timer)
 - [x] **Military victory**: enemy King killed → opposing team wins
@@ -150,7 +150,7 @@ The game ends when either condition is met.
 
 ### Stage 5 — Character Sprites & Animations
 - [ ] Sprite sheets for King (idle, walk, jump, fall, attack)
-- [ ] Sprite sheets for Worker (idle, walk, jump, fall, attack)
+- [ ] Sprite sheets for Soldier (idle, walk, jump, fall, attack)
 - [ ] Load spritesheets in BootScene via `this.load.spritesheet()`
 - [ ] Replace colored rectangles with `Sprite` game objects in GameScene
 - [ ] Animation state machine: play `idle`/`walk`/`jump`/`fall`/`attack` based on velocity and input
@@ -172,8 +172,8 @@ The game ends when either condition is met.
 
 ### Stage 9 — Economic
 - [ ] Resource spawns on the map
-- [ ] Worker picks up a resource (visual "carrying" state)
-- [ ] Worker delivers resource to base → team score +1
+- [ ] Soldier picks up a resource (visual "carrying" state)
+- [ ] Soldier delivers resource to base → team score +1
 - [ ] **Economic victory**: N resources collected → win
 
 ### Stage 10 — Polish & Balance

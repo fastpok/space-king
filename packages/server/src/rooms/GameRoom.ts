@@ -43,8 +43,8 @@ function isValidInput(msg: unknown): msg is StoredInput {
   );
 }
 
-function isValidRole(role: unknown): role is "king" | "worker" {
-  return role === "king" || role === "worker";
+function isValidRole(role: unknown): role is "king" | "soldier" {
+  return role === "king" || role === "soldier";
 }
 
 function countKings(state: GameRoomState, team: string, aliveOnly: boolean): number {
@@ -133,7 +133,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const player = new PlayerSchema();
     player.id = client.sessionId;
     player.team = team;
-    player.role = "worker";
+    player.role = "soldier";
     player.x = spawnX;
     player.y = spawnY;
     player.hp = 3;
@@ -141,7 +141,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
     this.state.players.set(client.sessionId, player);
 
-    const body = createBody(client.sessionId, spawnX, spawnY, "worker");
+    const body = createBody(client.sessionId, spawnX, spawnY, "soldier");
     this.bodies.set(client.sessionId, body);
 
     this.inputs.set(client.sessionId, {
