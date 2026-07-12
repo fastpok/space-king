@@ -132,9 +132,14 @@ The game ends when either condition is met.
 - [x] Snake case (no)
 
 ### Stage 3 — Deployment
-- [ ] Server deployment (Fly.io / Railway / VPS)
-- [ ] Client deployment to static hosting (Vercel / Netlify / GitHub Pages)
-- [ ] Production-ready configuration (env vars, CORS, HTTPS)
+- [x] BootScene auto-detect server URL from `window.location`
+- [x] Dockerfile — multi-stage build (shared+server+client → server + nginx images)
+- [x] nginx.conf — static serve, WebSocket proxy, `/rooms` proxy
+- [x] docker-compose.yml — server + nginx services
+- [x] DNS: A-record `slayer-king.fastpok.ru` → VPS IP
+- [ ] HTTPS: certbot on VPS host, certs mounted into nginx
+- [ ] First deploy: `git clone`, `docker compose up -d --build`
+- [ ] Update command: `git pull && docker compose up -d --build`
 
 ### Stage 4 — Economic
 - [ ] Resource spawns on the map

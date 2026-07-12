@@ -1,0 +1,16 @@
+services:
+  server:
+    build:
+      context: .
+      target: server
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: .
+      target: nginx
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    depends_on:
+      - server

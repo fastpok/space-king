@@ -19,7 +19,11 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     try {
-      const client = new Client("ws://localhost:2567");
+      const isLocalhost = location.hostname === "localhost";
+      const url = isLocalhost
+        ? "ws://localhost:2567"
+        : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+      const client = new Client(url);
       this.scene.start("LobbyScene", { client });
     } catch {
       this.add
