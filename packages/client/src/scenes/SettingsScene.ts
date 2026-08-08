@@ -11,8 +11,8 @@ export class SettingsScene extends Phaser.Scene {
     const cy = this.scale.height / 2;
 
     this.add
-      .text(cx, 80, "SETTINGS", {
-        fontSize: "36px",
+      .text(cx, 40, "SETTINGS", {
+        fontSize: "18px",
         color: "#ffcc00",
         fontFamily: "monospace",
         fontStyle: "bold",
@@ -21,8 +21,8 @@ export class SettingsScene extends Phaser.Scene {
 
     const settings = getSettings();
 
-    const rowY = cy - 20;
-    const gap = 40;
+    const rowY = cy - 10;
+    const gap = 20;
 
     const rows = [
       {
@@ -33,6 +33,10 @@ export class SettingsScene extends Phaser.Scene {
         key: "showServerGhost" as const,
         label: "Server Ghost",
       },
+      {
+        key: "showHitboxes" as const,
+        label: "Hitboxes",
+      },
     ];
 
     for (let i = 0; i < rows.length; i++) {
@@ -40,23 +44,23 @@ export class SettingsScene extends Phaser.Scene {
       const y = rowY + i * gap;
 
       const toggleText = this.add
-        .text(cx - 80, y, this.formatToggle(settings[key]), {
-          fontSize: "22px",
+        .text(cx - 40, y, this.formatToggle(settings[key]), {
+          fontSize: "11px",
           color: "#aaaaaa",
           fontFamily: "monospace",
         })
         .setOrigin(0.5);
 
       const labelText = this.add
-        .text(cx + 40, y, label, {
-          fontSize: "22px",
+        .text(cx + 20, y, label, {
+          fontSize: "11px",
           color: "#ffffff",
           fontFamily: "monospace",
         })
         .setOrigin(0, 0.5);
 
       const hitZone = this.add
-        .rectangle(cx, y, 300, gap, 0x000000, 0)
+        .rectangle(cx, y, 160, gap, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
 
       hitZone.on("pointerdown", () => {
@@ -85,8 +89,8 @@ export class SettingsScene extends Phaser.Scene {
     }
 
     const backBtn = this.add
-      .text(cx, rowY + rows.length * gap + 40, "[ BACK ]", {
-        fontSize: "28px",
+      .text(cx, rowY + rows.length * gap + 20, "[ BACK ]", {
+        fontSize: "14px",
         color: "#44ff44",
         fontFamily: "monospace",
         fontStyle: "bold",

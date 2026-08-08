@@ -14,21 +14,21 @@ export class MenuScene extends Phaser.Scene {
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
-    this.add.text(cx, cy - 80, "SLAYER KING", {
-      fontSize: "56px",
+    this.add.text(cx, cy - 40, "SLAYER KING", {
+      fontSize: "28px",
       color: "#ffcc00",
       fontFamily: "monospace",
       fontStyle: "bold",
     }).setOrigin(0.5);
 
-    this.add.text(cx, cy - 20, "2D Platformer PvP", {
-      fontSize: "20px",
+    this.add.text(cx, cy - 10, "2D Platformer PvP", {
+      fontSize: "10px",
       color: "#8899aa",
       fontFamily: "monospace",
     }).setOrigin(0.5);
 
-    const playBtn = this.add.text(cx, cy + 60, "[ PLAY ]", {
-      fontSize: "28px",
+    const playBtn = this.add.text(cx, cy + 30, "[ PLAY ]", {
+      fontSize: "14px",
       color: "#44ff44",
       fontFamily: "monospace",
       fontStyle: "bold",
@@ -46,8 +46,8 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start("BootScene");
     });
 
-    const settingsBtn = this.add.text(cx, cy + 100, "[ SETTINGS ]", {
-      fontSize: "22px",
+    const settingsBtn = this.add.text(cx, cy + 50, "[ SETTINGS ]", {
+      fontSize: "12px",
       color: "#44aaff",
       fontFamily: "monospace",
       fontStyle: "bold",
@@ -65,8 +65,8 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start("SettingsScene");
     });
 
-    this.add.text(cx, cy + 140, "Made with Phaser 4 + Colyseus", {
-      fontSize: "12px",
+    this.add.text(cx, cy + 70, "Made with Phaser 4 + Colyseus", {
+      fontSize: "8px",
       color: "#556677",
       fontFamily: "monospace",
     }).setOrigin(0.5);
