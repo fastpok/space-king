@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
   <title>Slayer King</title>
   <style>
+    /* Full-height body: Scale.NONE skips Phaser's expandParent, but MAX_ZOOM
+       and autoCenter derive from the parent's bounds, so it must span the viewport. */
+    html, body { height: 100%; }
     body { margin: 0; background: #000; overflow: hidden; }
   </style>
 </head>
