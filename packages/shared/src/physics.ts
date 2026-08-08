@@ -1,4 +1,4 @@
-import { TILE_SIZE, GRAVITY, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT, KING_SPEED, SOLDIER_SPEED, KING_HP, SOLDIER_HP, KING_DAMAGE, SOLDIER_DAMAGE, KING_HITBOX_WIDTH, KING_HITBOX_HEIGHT, SOLDIER_HITBOX_WIDTH, SOLDIER_HITBOX_HEIGHT } from "./constants.js";
+import { TILE_SIZE, GRAVITY, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT, SOLDIER_SPEED, SOLDIER_HP, SOLDIER_DAMAGE, SOLDIER_HITBOX_WIDTH, SOLDIER_HITBOX_HEIGHT } from "./constants.js";
 import type { MapData } from "./map.js";
 
 export interface EntityBody {
@@ -10,7 +10,7 @@ export interface EntityBody {
   width: number;
   height: number;
   onGround: boolean;
-  role: "king" | "soldier";
+  role: "soldier";
   hp: number;
   maxHp: number;
   damage: number;
@@ -22,19 +22,18 @@ export interface EntityBody {
   spawnY: number;
 }
 
-export function createBody(id: string, x: number, y: number, role: "king" | "soldier"): EntityBody {
-  const isKing = role === "king";
+export function createBody(id: string, x: number, y: number): EntityBody {
   return {
     id, x, y,
     vx: 0, vy: 0,
-    width: isKing ? KING_HITBOX_WIDTH : SOLDIER_HITBOX_WIDTH,
-    height: isKing ? KING_HITBOX_HEIGHT : SOLDIER_HITBOX_HEIGHT,
+    width: SOLDIER_HITBOX_WIDTH,
+    height: SOLDIER_HITBOX_HEIGHT,
     onGround: false,
-    role,
-    hp: isKing ? KING_HP : SOLDIER_HP,
-    maxHp: isKing ? KING_HP : SOLDIER_HP,
-    damage: isKing ? KING_DAMAGE : SOLDIER_DAMAGE,
-    moveSpeed: isKing ? KING_SPEED : SOLDIER_SPEED,
+    role: "soldier",
+    hp: SOLDIER_HP,
+    maxHp: SOLDIER_HP,
+    damage: SOLDIER_DAMAGE,
+    moveSpeed: SOLDIER_SPEED,
     attackCooldown: 0,
     facingRight: x < MAP_WIDTH / 2,
     respawnTimer: 0,

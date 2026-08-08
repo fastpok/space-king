@@ -12,6 +12,9 @@ export class PlayerSchema extends Schema {
   @type("boolean") ready = false;
   @type("number") vy = 0;
   @type("number") lastProcessedInputSeq = 0;
+  @type("number") hitSeq = 0;
+  @type("number") attackSeq = 0;
+  @type("boolean") attackMoving = false;
 }
 
 export class GameRoomState extends Schema {

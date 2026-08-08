@@ -15,8 +15,8 @@ export class LobbyScene extends Phaser.Scene {
   private roomListTexts: Phaser.GameObjects.Text[] = [];
   private statusText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
-  private roleSelect?: { kingBtn: Phaser.GameObjects.Text; soldierBtn: Phaser.GameObjects.Text };
   private readyBtn?: Phaser.GameObjects.Text;
+  private startBtn?: Phaser.GameObjects.Text;
   private refreshBtn?: Phaser.GameObjects.Text;
   private createBtn?: Phaser.GameObjects.Text;
   private onChangeCleanup?: () => void;
@@ -33,8 +33,8 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const cx = this.scale.width / 2;
 
-    const backBtn = this.add.text(cx, this.scale.height - 30, "[ BACK ]", {
-      fontSize: "28px",
+    const backBtn = this.add.text(cx, this.scale.height - 15, "[ BACK ]", {
+      fontSize: "14px",
       color: "#44ff44",
       fontFamily: "monospace",
       fontStyle: "bold",
@@ -50,21 +50,21 @@ export class LobbyScene extends Phaser.Scene {
       this.scene.start("MenuScene");
     });
 
-    this.add.text(cx, 30, "LOBBY", {
-      fontSize: "36px",
+    this.add.text(cx, 15, "LOBBY", {
+      fontSize: "18px",
       color: "#ffcc00",
       fontFamily: "monospace",
       fontStyle: "bold",
     }).setOrigin(0.5);
 
-    this.statusText = this.add.text(cx, 70, "Loading rooms...", {
-      fontSize: "14px",
+    this.statusText = this.add.text(cx, 35, "Loading rooms...", {
+      fontSize: "8px",
       color: "#667788",
       fontFamily: "monospace",
     }).setOrigin(0.5);
 
-    this.countdownText = this.add.text(cx, 500, "", {
-      fontSize: "56px",
+    this.countdownText = this.add.text(cx, 225, "", {
+      fontSize: "28px",
       color: "#ffaa00",
       fontFamily: "monospace",
       fontStyle: "bold",
@@ -79,8 +79,8 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
 
-    this.refreshBtn = this.add.text(cx, 105, "[ REFRESH ]", {
-      fontSize: "14px",
+    this.refreshBtn = this.add.text(cx, 52, "[ REFRESH ]", {
+      fontSize: "8px",
       color: "#4488ff",
       fontFamily: "monospace",
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -96,8 +96,8 @@ export class LobbyScene extends Phaser.Scene {
   private createCreateButton() {
     const cx = this.scale.width / 2;
 
-    this.createBtn = this.add.text(cx, 135, "[ CREATE ROOM ]", {
-      fontSize: "18px",
+    this.createBtn = this.add.text(cx, 68, "[ CREATE ROOM ]", {
+      fontSize: "10px",
       color: "#44ff44",
       fontFamily: "monospace",
       fontStyle: "bold",
@@ -140,7 +140,8 @@ export class LobbyScene extends Phaser.Scene {
       }
 
       this.statusText.setText(`${rooms.length} room(s) available:`);
-      let y = 175;
+      const cx = this.scale.width / 2;
+      let y = 88;
 
       for (const r of rooms) {
         const phase = r.metadata?.phase ?? "lobby";
@@ -149,8 +150,8 @@ export class LobbyScene extends Phaser.Scene {
 
         const label = `${joinable ? ">" : " "} [${playerCount}/${r.maxClients}] ${phase.toUpperCase()}  ID:${r.roomId.slice(0, 8)}`;
 
-        const t = this.add.text(592, y, label, {
-          fontSize: "15px",
+        const t = this.add.text(cx, y, label, {
+          fontSize: "8px",
           color: joinable ? "#44ccff" : "#555555",
           fontFamily: "monospace",
         }).setOrigin(0.5);
@@ -175,7 +176,7 @@ export class LobbyScene extends Phaser.Scene {
         }
 
         this.roomListTexts.push(t);
-        y += 30;
+        y += 16;
       }
     } catch {
       this.statusText.setText("Failed to fetch rooms");
@@ -187,8 +188,8 @@ export class LobbyScene extends Phaser.Scene {
     this.clearRoomList();
     this.refreshBtn?.destroy();
     this.createBtn?.destroy();
-    this.showRoleUI();
     this.showReadyButton();
+    this.showStartButton();
 
     const stateHandler = () => {
       this.refreshInRoomUI();
@@ -207,44 +208,13 @@ export class LobbyScene extends Phaser.Scene {
     this.statusText.setText("Joined room");
   }
 
-  private showRoleUI() {
-    this.roleSelect?.kingBtn.destroy();
-    this.roleSelect?.soldierBtn.destroy();
-
-    const cx = this.scale.width / 2;
-
-    const kingBtn = this.add.text(cx - 90, 220, "[ KING ]", {
-      fontSize: "18px",
-      color: "#888888",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    const soldierBtn = this.add.text(cx + 90, 220, "[ SOLDIER ]", {
-      fontSize: "18px",
-      color: "#44ff44",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    kingBtn.on("pointerdown", () => {
-      this.room?.send("selectRole", { role: "king" });
-    });
-
-    soldierBtn.on("pointerdown", () => {
-      this.room?.send("selectRole", { role: "soldier" });
-    });
-
-    this.roleSelect = { kingBtn, soldierBtn };
-  }
-
   private showReadyButton() {
     this.readyBtn?.destroy();
 
     const cx = this.scale.width / 2;
 
-    this.readyBtn = this.add.text(cx, 280, "[ READY ]", {
-      fontSize: "24px",
+    this.readyBtn = this.add.text(cx, 140, "[ READY ]", {
+      fontSize: "12px",
       color: "#44ff44",
       fontFamily: "monospace",
       fontStyle: "bold",
@@ -252,6 +222,25 @@ export class LobbyScene extends Phaser.Scene {
 
     this.readyBtn.on("pointerdown", () => {
       this.room?.send("ready", { ready: true });
+    });
+  }
+
+  private showStartButton() {
+    this.startBtn?.destroy();
+
+    const cx = this.scale.width / 2;
+
+    this.startBtn = this.add.text(cx, 165, "[ START GAME ]", {
+      fontSize: "11px",
+      color: "#ff6644",
+      fontFamily: "monospace",
+      fontStyle: "bold",
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    this.startBtn.on("pointerover", () => this.startBtn?.setColor("#ffaa88"));
+    this.startBtn.on("pointerout", () => this.startBtn?.setColor("#ff6644"));
+    this.startBtn.on("pointerdown", () => {
+      this.room?.send("startGame", {});
     });
   }
 
@@ -272,20 +261,12 @@ export class LobbyScene extends Phaser.Scene {
     state.players.forEach((p) => {
       const me = p.id === this.room!.sessionId ? " (you)" : "";
       const ready = p.ready ? "[READY]" : "[...]";
-      playerList.push(`${p.team.toUpperCase()} ${p.role.toUpperCase()} ${ready}${me}`);
+      playerList.push(`${p.team.toUpperCase()} ${ready}${me}`);
     });
 
     this.statusText.setText(
       playerList.length > 0 ? `Players:\n  ${playerList.join("\n  ")}` : "Waiting for players..."
     );
-
-    if (this.roleSelect) {
-      const me = state.players.get(this.room.sessionId);
-      if (me) {
-        this.roleSelect.kingBtn.setColor(me.role === "king" ? "#ffcc00" : "#888888");
-        this.roleSelect.soldierBtn.setColor(me.role === "soldier" ? "#ffcc00" : "#888888");
-      }
-    }
 
     if (this.readyBtn) {
       const me = state.players.get(this.room.sessionId);
@@ -303,13 +284,7 @@ export class LobbyScene extends Phaser.Scene {
       this.countdownText.setVisible(true);
       this.countdownText.setText(String(state.countdown));
       this.readyBtn?.setVisible(false);
-      if (this.roleSelect) {
-        this.roleSelect.kingBtn.setVisible(false);
-        this.roleSelect.soldierBtn.setVisible(false);
-      }
-      if (state.countdown <= 3 && state.countdown > 0) {
-        this.countdownText.setColor("#ff4444");
-      }
+      this.startBtn?.setVisible(false);
     }
 
     if (state.phase === "gameover") {

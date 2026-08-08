@@ -4,7 +4,6 @@ export enum Team {
 }
 
 export enum Role {
-  King = "king",
   Soldier = "soldier",
 }
 

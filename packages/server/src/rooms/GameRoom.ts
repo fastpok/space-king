@@ -8,6 +8,13 @@ import {
   COUNTDOWN_DURATION,
   SNAPSHOT_RATE,
   TICK_RATE,
+  SOLDIER_HP,
+  SOLDIER_HITBOX_WIDTH,
+  SOLDIER_HITBOX_HEIGHT,
+  SOLDIER_SPEED,
+  WIN_SCORE,
+  MAP_WIDTH,
+  MAP_HEIGHT,
   createTestMap,
   createBody,
   applyInput,
@@ -43,18 +50,6 @@ function isValidInput(msg: unknown): msg is StoredInput {
   );
 }
 
-function isValidRole(role: unknown): role is "king" | "soldier" {
-  return role === "king" || role === "soldier";
-}
-
-function countKings(state: GameRoomState, team: string, aliveOnly: boolean): number {
-  let count = 0;
-  state.players.forEach((p) => {
-    if (p.team === team && p.role === "king" && (!aliveOnly || p.alive)) count++;
-  });
-  return count;
-}
-
 export class GameRoom extends Room<{ state: GameRoomState }> {
   private bodies = new Map<string, EntityBody>();
   private inputs = new Map<string, InputEntry>();
@@ -81,30 +76,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       }
     });
 
-    this.onMessage("selectRole", (client, message) => {
-      if (this.state.phase !== "lobby") return;
-      const role = (message as Record<string, unknown>).role;
-      if (!isValidRole(role)) return;
-
-      const team = this.getPlayerTeam(client.sessionId);
-      if (!team) return;
-
-      const kings = countKings(this.state, team, true);
-      if (role === "king" && kings >= 1) return;
-
-      const player = this.state.players.get(client.sessionId);
-      if (!player) return;
-
-      player.role = role;
-      if (role === "king") {
-        player.hp = 10;
-        player.maxHp = 10;
-      } else {
-        player.hp = 3;
-        player.maxHp = 3;
-      }
-    });
-
     this.onMessage("ready", (client, message) => {
       if (this.state.phase !== "lobby") return;
       const ready = (message as Record<string, unknown>).ready;
@@ -113,6 +84,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       player.ready = ready;
+    });
+
+    this.onMessage("startGame", (client) => {
+      if (this.state.phase !== "lobby") return;
+      this.state.phase = "countdown";
+      this.countdownMs = COUNTDOWN_DURATION * 1000;
+      this.state.countdown = COUNTDOWN_DURATION;
+      this.updateMetadata();
     });
   }
 
@@ -127,8 +106,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       return;
     }
 
-    const spawnX = team === "blue" ? 100 : 1100;
-    const spawnY = 400;
+    const spawnX = team === "blue" ? 60 : MAP_WIDTH - 60;
+    const spawnY = MAP_HEIGHT / 2;
 
     const player = new PlayerSchema();
     player.id = client.sessionId;
@@ -136,12 +115,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     player.role = "soldier";
     player.x = spawnX;
     player.y = spawnY;
-    player.hp = 3;
-    player.maxHp = 3;
+    player.hp = SOLDIER_HP;
+    player.maxHp = SOLDIER_HP;
 
     this.state.players.set(client.sessionId, player);
 
-    const body = createBody(client.sessionId, spawnX, spawnY, "soldier");
+    const body = createBody(client.sessionId, spawnX, spawnY);
     this.bodies.set(client.sessionId, body);
 
     this.inputs.set(client.sessionId, {
@@ -178,7 +157,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private gameLoop(dtMs: number) {
     switch (this.state.phase) {
       case "lobby":
-        this.checkReadyToStart();
         break;
       case "countdown":
         this.updateCountdown(dtMs);
@@ -196,24 +174,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       case "gameover":
         this.updateGameover(dtMs);
         break;
-    }
-  }
-
-  private checkReadyToStart() {
-    let blueReady = 0;
-    let goldReady = 0;
-
-    this.state.players.forEach((p) => {
-      if (!p.ready) return;
-      if (p.team === "blue") blueReady++;
-      else if (p.team === "gold") goldReady++;
-    });
-
-    if (blueReady > 0 && goldReady > 0) {
-      this.state.phase = "countdown";
-      this.countdownMs = COUNTDOWN_DURATION * 1000;
-      this.state.countdown = COUNTDOWN_DURATION;
-      this.updateMetadata();
     }
   }
 
@@ -235,9 +195,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const body = this.bodies.get(player.id);
       if (!body) return;
 
-      body.hp = player.role === "king" ? 10 : 3;
+      body.hp = SOLDIER_HP;
       body.maxHp = body.hp;
-      body.moveSpeed = player.role === "king" ? 200 : 300;
+      body.moveSpeed = SOLDIER_SPEED;
+      body.width = SOLDIER_HITBOX_WIDTH;
+      body.height = SOLDIER_HITBOX_HEIGHT;
       body.damage = 1;
       body.respawnTimer = 0;
       body.attackCooldown = 0;
@@ -303,6 +265,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const attacker = this.bodies.get(attackerSessionId);
     if (!attacker || attacker.hp <= 0) return;
 
+    const attackerPlayer = this.state.players.get(attackerSessionId);
+    if (attackerPlayer) {
+      attackerPlayer.attackSeq++;
+      attackerPlayer.attackMoving = Math.abs(attacker.vx) > 0;
+    }
+
     const attackX = attacker.facingRight
       ? attacker.x + attacker.width
       : attacker.x - ATTACK_RANGE;
@@ -325,8 +293,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         attackY + attackH > target.y
       ) {
         target.hp -= attacker.damage;
+
+        const targetPlayer = this.state.players.get(sessionId);
+        if (targetPlayer) targetPlayer.hitSeq++;
+
         if (target.hp <= 0) {
           target.respawnTimer = RESPAWN_TIME;
+          if (attackerTeam === "blue") this.state.blueScore++;
+          else this.state.goldScore++;
           this.checkVictory();
         }
       }
@@ -334,22 +308,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private checkVictory() {
-    let blueKingAlive = false;
-    let goldKingAlive = false;
-
-    this.state.players.forEach((p) => {
-      if (p.role !== "king" || !p.alive) return;
-      if (p.team === "blue") blueKingAlive = true;
-      if (p.team === "gold") goldKingAlive = true;
-    });
-
-    if (!blueKingAlive) {
-      this.state.winner = "gold";
+    if (this.state.blueScore >= WIN_SCORE) {
+      this.state.winner = "blue";
       this.state.phase = "gameover";
       this.gameoverMs = 5000;
       this.updateMetadata();
-    } else if (!goldKingAlive) {
-      this.state.winner = "blue";
+    } else if (this.state.goldScore >= WIN_SCORE) {
+      this.state.winner = "gold";
       this.state.phase = "gameover";
       this.gameoverMs = 5000;
       this.updateMetadata();
@@ -367,12 +332,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.phase = "lobby";
     this.state.winner = "";
     this.state.countdown = 0;
+    this.state.blueScore = 0;
+    this.state.goldScore = 0;
     this.updateMetadata();
 
     this.state.players.forEach((player) => {
       player.ready = false;
       player.alive = true;
-      player.hp = player.role === "king" ? 10 : 3;
+      player.hp = SOLDIER_HP;
       player.maxHp = player.hp;
 
       const body = this.bodies.get(player.id);
