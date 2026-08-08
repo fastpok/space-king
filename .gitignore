@@ -26,3 +26,4 @@ scripts/**/*.js.map
 .playwright-mcp/
 screenshots/
 .opencode/skills/
+opencode.json
