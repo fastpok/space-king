@@ -148,33 +148,64 @@ The game ends when either condition is met.
 - [x] FPS counter controlled by setting — show/hide across all scenes
 - [x] Server ghost controlled by setting — show/hide in GameScene
 
-### Stage 5 — Character Sprites & Animations
-- [ ] Sprite sheets for King (idle, walk, jump, fall, attack)
-- [ ] Sprite sheets for Soldier (idle, walk, jump, fall, attack)
-- [ ] Load spritesheets in BootScene via `this.load.spritesheet()`
-- [ ] Replace colored rectangles with `Sprite` game objects in GameScene
-- [ ] Animation state machine: play `idle`/`walk`/`jump`/`fall`/`attack` based on velocity and input
-- [ ] Flip sprites horizontally based on movement direction (`flipX`)
+### Stage 5 — Character Sprites & Animations ✅ (Soldier only — King postponed)
+All assets regenerated from scratch via PixelLab MCP. King was deliberately left out of
+this pass (no sprite code existed for it yet either); it renders without a sprite for now.
+- [x] **5a. Generate characters (PixelLab MCP, v3 mode)**
+  - [x] Soldier Blue: `"blue knight in plate armor, holding a short sword"`, view=side, size=64
+  - [x] Soldier Gold: `"golden knight in plate armor, holding a short sword"`, view=side, size=64
+  - v3 mode chosen over pro (2 generations/character vs 20-40) — budget-friendly, quality was sufficient
+- [x] **5b. Generate animations (east-only + flipX, minimal 4-animation set)**
+  - [x] idle → template `breathing-idle`, 4 frames
+  - [x] walk → template `walking-6-frames`, 6 frames
+  - [x] air → template `running-jump`, 8 frames (single clip covers both rising and falling — no separate jump/fall)
+  - [x] attack → v3 custom `"swinging a plain steel sword sideways in a melee strike, no magic, no glow effects"`, 4 frames
+  - [x] Dropped attack-idle/hit/turn from the old animation set: hit is now a white tween-flash, turn is an instant `flipX` (see 5d)
+- [x] **5c. Build spritesheets**
+  - [x] Downloaded animation frame PNGs from PixelLab (backblaze URLs — no auth header needed/accepted there)
+  - [x] Per-frame: `-fuzz 10% -trim` then `-gravity south -extent 64x64` for bottom-anchor alignment
+  - [x] Assembled horizontal filmstrip per animation via ImageMagick `+append`
+  - [x] One file per animation in `packages/client/public/assets/sprites/soldier-{blue,gold}/{idle,walk,air,attack}.png`
+- [x] **5d. Code integration**
+  - [x] Load spritesheets in BootScene via `this.load.spritesheet()`
+  - [x] `Sprite` game objects in GameScene (unchanged from before)
+  - [x] Animation state machine simplified to `idle`/`walk`/`air`/`attack`
+  - [x] Flip sprites horizontally based on movement direction (`flipX`)
+  - [x] Hit feedback: white tween-flash (`setTint` + `setTintMode(FILL)`) instead of a dedicated hit animation
+  - [x] Turn: instant flip, no dedicated turn animation
+  - [x] Frame dimensions and hitbox constants updated in `@slayer-king/shared`: Soldier frame 64×64, hitbox 24×48
+  - [x] Debug: hitbox (yellow) and server ghost (red) rectangles at `bodyW × bodyH`
 
-### Stage 6 — Map & Sound
-- [ ] Map in Tiled → JSON export → load into game
-- [ ] Sounds: footsteps, hit, resource pickup, victory
+### Stage 6 — Map ✅ (minimal version)
+- [x] **6a. Generate assets (PixelLab MCP)**
+  - [x] Sky: flat gradient drawn in code (`Phaser.GameObjects.Graphics.fillGradientStyle`) — no painted background image
+  - [x] Decor: `create_map_object` — one pine tree (64×96) and one bush (48×32), side view, reused at multiple positions
+  - [x] Tileset: `create_sidescroller_tileset` — `lower: "brown dirt with small stones"`, `transition: "bright green grass"`, 16×16
+- [x] **6b. Map renderer rewrite**
+  - [x] `MapRenderer` uses the PixelLab tileset — simplified to 2 frame roles (`FILL`, `TOP`) picked by eye from the
+        generated 4×4 wang/autotile sheet, instead of full edge-matching autotiling (out of scope for a minimal pass)
+  - [x] Tile collision data from `MapData.isSolid(c, r)` (unchanged)
 
-### Stage 7 — UI / HUD
+### Stage 7 — Sound
+- [ ] Sounds: footsteps, sword hit, resource pickup, victory
+
+### Stage 8 — UI / HUD
+
+### Stage 8 — UI / HUD
 - [ ] HUD: team health, resource score, timer
 - [ ] Win / lose screen
 - [ ] Rematch button
 
-### Stage 8 — Bots
+### Stage 9 — Bots
 - [ ] BotBrain: finite state machine (idle → patrol → chase → attack / collect)
 - [ ] Bot added manually via "Add Bot" button in lobby
 - [ ] Basic behavior: don't fall into pits, don't get stuck on walls
 
-### Stage 9 — Economic
+### Stage 10 — Economic
 - [ ] Resource spawns on the map
 - [ ] Soldier picks up a resource (visual "carrying" state)
 - [ ] Soldier delivers resource to base → team score +1
 - [ ] **Economic victory**: N resources collected → win
 
-### Stage 10 — Polish & Balance
+### Stage 11 — Polish & Balance
 - [ ] Stat balance (HP, damage, speed)
