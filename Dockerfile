@@ -15,6 +15,7 @@ COPY packages/shared/src/ packages/shared/src/
 COPY packages/server/src/ packages/server/src/
 COPY packages/client/src/ packages/client/src/
 COPY packages/client/index.html packages/client/vite.config.ts packages/client/
+COPY packages/client/public/ packages/client/public/
 
 RUN pnpm run build
 
