@@ -1,10 +1,16 @@
 import Phaser from "phaser";
 import { TILE_SIZE, type MapData } from "@slayer-king/shared";
 
-// PixelLab sidescroller tileset (4x4 grid, index = row*4+col): a plain dirt-fill
-// tile and a grass-topped tile, picked by eye from the generated set.
-const FILL = 10;
-const TOP = 5;
+// PixelLab sidescroller tileset (4x4 grid, index = row*4+col), frames chosen by
+// sampling the actual pixels: a clean opaque dirt-fill tile, a grass-band tile, and a
+// vertical dirt-column edge tile (transparent margin on one side — used as-is for
+// left edges, horizontally flipped for right edges).
+const FILL = 6;
+// Frame 3's green band sits in its lower half (rows 8-13) with a transparent top and a
+// dirt bottom — it's meant to be stamped in the air cell above the ground, not on the
+// ground row itself, so the grass reads as sitting on the surface.
+const TOP = 3;
+const EDGE = 1;
 
 function isSolidAt(map: MapData, col: number, row: number): boolean {
   if (col < 0 || col >= map.cols || row < 0 || row >= map.rows) return false;
@@ -54,10 +60,17 @@ export class MapRenderer {
       for (let c = 0; c < map.cols; c++) {
         if (!map.isSolid(c, r)) continue;
 
-        fillLayer.putTileAt(FILL, c, r);
-
-        if (!isSolidAt(map, c, r - 1)) {
-          grassLayer.putTileAt(TOP, c, r);
+        const topOpen = !isSolidAt(map, c, r - 1);
+        if (topOpen) {
+          fillLayer.putTileAt(FILL, c, r);
+          if (r - 1 >= 0) grassLayer.putTileAt(TOP, c, r - 1);
+        } else if (!isSolidAt(map, c - 1, r)) {
+          fillLayer.putTileAt(EDGE, c, r);
+        } else if (!isSolidAt(map, c + 1, r)) {
+          const tile = fillLayer.putTileAt(EDGE, c, r);
+          if (tile) tile.flipX = true;
+        } else {
+          fillLayer.putTileAt(FILL, c, r);
         }
       }
     }
