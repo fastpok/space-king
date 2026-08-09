@@ -7,6 +7,7 @@ import {
   SOLDIER_HITBOX_WIDTH,
   SOLDIER_HITBOX_HEIGHT,
   TICK_RATE,
+  TILE_SIZE,
   createTestMap,
   createBody,
   applyInput,
@@ -92,16 +93,18 @@ export class GameScene extends Phaser.Scene {
     sky.fillGradientStyle(0x6ec6ff, 0x6ec6ff, 0xcdeeff, 0xcdeeff, 1);
     sky.fillRect(0, 0, this.scale.width, this.scale.height);
 
-    // Native-scale decor, anchored to the test map's floor top (row 19 * TILE_SIZE).
-    const floorTopY = 304;
-    this.add.image(55, floorTopY, "forest-tree-1").setOrigin(0.5, 1).setDepth(-1.5);
-    this.add.image(115, floorTopY, "forest-bush-1").setOrigin(0.5, 1).setDepth(-1.5);
-    this.add.image(580, floorTopY, "forest-tree-1").setOrigin(0.5, 1).setDepth(-1.5);
-    this.add.image(525, floorTopY, "forest-bush-1").setOrigin(0.5, 1).setDepth(-1.5);
-
     this.mapRenderer = new MapRenderer(this);
     this.map = createTestMap();
     this.mapRenderer.create(this.map);
+
+    // Native-scale decor, anchored to the test map's floor top and spread
+    // across the width as fractions of screen size so it scales with the map.
+    const floorTopY = (this.map.rows - 4) * TILE_SIZE;
+    const w = this.scale.width;
+    this.add.image(w * 0.086, floorTopY, "forest-tree-1").setOrigin(0.5, 1).setDepth(-1.5);
+    this.add.image(w * 0.180, floorTopY, "forest-bush-1").setOrigin(0.5, 1).setDepth(-1.5);
+    this.add.image(w * 0.906, floorTopY, "forest-tree-1").setOrigin(0.5, 1).setDepth(-1.5);
+    this.add.image(w * 0.820, floorTopY, "forest-bush-1").setOrigin(0.5, 1).setDepth(-1.5);
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],

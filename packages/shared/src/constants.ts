@@ -21,7 +21,7 @@ export const COUNTDOWN_DURATION = 3;
 
 export const ATTACK_KEYS = ["j", "о"];
 
-export const MAP_WIDTH = 640;
-export const MAP_HEIGHT = 360;
+export const MAP_WIDTH = 960;
+export const MAP_HEIGHT = 540;
 export const TILE_SIZE = 16;
 
