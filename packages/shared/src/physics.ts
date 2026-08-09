@@ -77,6 +77,10 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
     body.vy = 0;
     body.onGround = true;
   }
+  if (body.y < 0) {
+    body.y = 0;
+    body.vy = 0;
+  }
   if (body.x < 0) body.x = 0;
   if (body.x > MAP_WIDTH - body.width) body.x = MAP_WIDTH - body.width;
 }
