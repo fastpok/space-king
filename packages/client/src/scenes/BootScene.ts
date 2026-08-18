@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { Client } from "@colyseus/sdk";
 import { loadCharacterAssets, createCharacterAnimations } from "../anims/index";
+import { Label, COLORS } from "../ui";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -9,10 +10,6 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     loadCharacterAssets(this);
-    this.load.spritesheet("tiles", "assets/tiles/forest-tiles.png", {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
     this.load.image("forest-tree-1", "assets/decor/forest-tree-1.png");
     this.load.image("forest-bush-1", "assets/decor/forest-bush-1.png");
   }
@@ -23,13 +20,7 @@ export class BootScene extends Phaser.Scene {
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
-    this.add
-      .text(cx, cy, "Connecting to server...", {
-        color: "#888888",
-        fontSize: "12px",
-        fontFamily: "monospace",
-      })
-      .setOrigin(0.5);
+    new Label(this, cx, cy, "Connecting to server...", "body", COLORS.muted);
 
     try {
       const isLocalhost = location.hostname === "localhost";
@@ -39,13 +30,7 @@ export class BootScene extends Phaser.Scene {
       const client = new Client(url);
       this.scene.start("LobbyScene", { client });
     } catch {
-      this.add
-        .text(cx, cy + 16, "Could not connect. Retrying...", {
-          color: "#ff4444",
-          fontSize: "10px",
-          fontFamily: "monospace",
-        })
-        .setOrigin(0.5);
+      new Label(this, cx, cy + 24, "Could not connect. Retrying...", "body", COLORS.danger);
 
       setTimeout(() => {
         this.scene.restart();

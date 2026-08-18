@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { getSettings } from "../settings";
+import { COLORS, FONT_FAMILY } from "../ui";
 
 export class FpsScene extends Phaser.Scene {
   private fpsText!: Phaser.GameObjects.Text;
@@ -10,11 +11,11 @@ export class FpsScene extends Phaser.Scene {
 
   create() {
     this.fpsText = this.add.text(4, 4, "FPS: --", {
-      fontSize: "12px",
-      color: "#00ff00",
-      fontFamily: "monospace",
+      fontSize: "16px",
+      color: COLORS.primary,
+      fontFamily: FONT_FAMILY,
       backgroundColor: "#00000088",
-      padding: { x: 4, y: 2 },
+      padding: { x: 6, y: 4 },
     });
     this.fpsText.setDepth(1000);
     this.fpsText.setVisible(getSettings().showFps);
@@ -30,7 +31,7 @@ export class FpsScene extends Phaser.Scene {
     const fps = Math.round(this.game.loop.actualFps);
     this.fpsText.setText(`FPS: ${fps}`);
 
-    const color = fps >= 55 ? "#00ff00" : fps >= 30 ? "#ffcc00" : "#ff4444";
+    const color = fps >= 55 ? COLORS.primary : fps >= 30 ? COLORS.warning : COLORS.danger;
     this.fpsText.setColor(color);
   }
 }

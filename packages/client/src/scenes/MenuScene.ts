@@ -1,9 +1,17 @@
 import Phaser from "phaser";
 import { getSettings } from "../settings";
+import { Button, Label, COLORS, SPACING, BUTTON_SIZE, ensureFontsLoaded } from "../ui";
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
     super("MenuScene");
+  }
+
+  preload() {
+    this.load.image("ui-button", "assets/ui/button.png");
+    this.load.image("ui-button-hover", "assets/ui/button-hover.png");
+    this.load.image("ui-panel", "assets/ui/panel.png");
+    this.load.image("ui-logo", "assets/ui/logo.png");
   }
 
   create() {
@@ -11,64 +19,27 @@ export class MenuScene extends Phaser.Scene {
       this.scene.launch("FpsScene");
     }
 
+    ensureFontsLoaded().then(() => this.buildMenu());
+  }
+
+  private buildMenu() {
     const cx = this.scale.width / 2;
-    const cy = this.scale.height / 2;
 
-    this.add.text(cx, cy - 40, "SLAYER KING", {
-      fontSize: "28px",
-      color: "#ffcc00",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5);
+    this.add.image(cx, 110, "ui-logo").setOrigin(0.5);
 
-    this.add.text(cx, cy - 10, "2D Platformer PvP", {
-      fontSize: "10px",
-      color: "#8899aa",
-      fontFamily: "monospace",
-    }).setOrigin(0.5);
+    new Label(this, cx, 180, "2D Platformer PvP", "body", COLORS.muted);
 
-    const playBtn = this.add.text(cx, cy + 30, "[ PLAY ]", {
-      fontSize: "14px",
-      color: "#44ff44",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    playBtn.on("pointerover", () => {
-      playBtn.setColor("#88ff88");
+    const buttonY = 260;
+    new Button(this, cx, buttonY, "PLAY", {
+      variant: "primary",
+      onClick: () => this.scene.start("BootScene"),
     });
 
-    playBtn.on("pointerout", () => {
-      playBtn.setColor("#44ff44");
+    new Button(this, cx, buttonY + BUTTON_SIZE.height + SPACING.buttonGap, "SETTINGS", {
+      variant: "secondary",
+      onClick: () => this.scene.start("SettingsScene"),
     });
 
-    playBtn.on("pointerdown", () => {
-      this.scene.start("BootScene");
-    });
-
-    const settingsBtn = this.add.text(cx, cy + 50, "[ SETTINGS ]", {
-      fontSize: "12px",
-      color: "#44aaff",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    settingsBtn.on("pointerover", () => {
-      settingsBtn.setColor("#88ccff");
-    });
-
-    settingsBtn.on("pointerout", () => {
-      settingsBtn.setColor("#44aaff");
-    });
-
-    settingsBtn.on("pointerdown", () => {
-      this.scene.start("SettingsScene");
-    });
-
-    this.add.text(cx, cy + 70, "Made with Phaser 4 + Colyseus", {
-      fontSize: "8px",
-      color: "#556677",
-      fontFamily: "monospace",
-    }).setOrigin(0.5);
+    new Label(this, cx, 500, "Made with Phaser 4 + Colyseus", "caption");
   }
 }

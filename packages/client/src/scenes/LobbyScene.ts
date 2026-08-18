@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { Client, type Room } from "@colyseus/sdk";
 import { type GameRoomState } from "@slayer-king/shared";
+import { Button, Label, RoomListItem, COLORS, BUTTON_SIZE, SPACING } from "../ui";
 
 interface RoomInfo {
   roomId: string;
@@ -12,13 +13,13 @@ interface RoomInfo {
 export class LobbyScene extends Phaser.Scene {
   private client?: Client;
   private room?: Room<GameRoomState>;
-  private roomListTexts: Phaser.GameObjects.Text[] = [];
-  private statusText!: Phaser.GameObjects.Text;
-  private countdownText!: Phaser.GameObjects.Text;
-  private readyBtn?: Phaser.GameObjects.Text;
-  private startBtn?: Phaser.GameObjects.Text;
-  private refreshBtn?: Phaser.GameObjects.Text;
-  private createBtn?: Phaser.GameObjects.Text;
+  private roomListItems: RoomListItem[] = [];
+  private statusText?: Label;
+  private countdownText?: Label;
+  private readyBtn?: Button;
+  private startBtn?: Button;
+  private refreshBtn?: Button;
+  private createBtn?: Button;
   private onChangeCleanup?: () => void;
 
   constructor() {
@@ -31,44 +32,32 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   create() {
+    this.roomListItems = [];
+    this.readyBtn = undefined;
+    this.startBtn = undefined;
+    this.refreshBtn = undefined;
+    this.createBtn = undefined;
+    this.onChangeCleanup = undefined;
+
     const cx = this.scale.width / 2;
 
-    const backBtn = this.add.text(cx, this.scale.height - 15, "[ BACK ]", {
-      fontSize: "14px",
-      color: "#44ff44",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    new Label(this, cx, 24, "LOBBY", "heading");
 
-    backBtn.on("pointerover", () => backBtn.setColor("#88ff88"));
-    backBtn.on("pointerout", () => backBtn.setColor("#44ff44"));
-    backBtn.on("pointerdown", async () => {
-      if (this.room) {
-        await this.room.leave(true);
-        this.room = undefined;
-      }
-      this.scene.start("MenuScene");
+    this.statusText = new Label(this, cx, 58, "Loading rooms...", "body", COLORS.muted);
+
+    this.countdownText = new Label(this, cx, 280, "", "title", COLORS.warning);
+    this.countdownText.setVisible(false);
+
+    new Button(this, cx, this.scale.height - 24, "BACK", {
+      variant: "secondary",
+      onClick: async () => {
+        if (this.room) {
+          await this.room.leave(true);
+          this.room = undefined;
+        }
+        this.scene.start("MenuScene");
+      },
     });
-
-    this.add.text(cx, 15, "LOBBY", {
-      fontSize: "18px",
-      color: "#ffcc00",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5);
-
-    this.statusText = this.add.text(cx, 35, "Loading rooms...", {
-      fontSize: "8px",
-      color: "#667788",
-      fontFamily: "monospace",
-    }).setOrigin(0.5);
-
-    this.countdownText = this.add.text(cx, 225, "", {
-      fontSize: "28px",
-      color: "#ffaa00",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setVisible(false);
 
     this.events.once("shutdown", () => {
       if (this.onChangeCleanup) this.onChangeCleanup();
@@ -79,107 +68,103 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
 
-    this.refreshBtn = this.add.text(cx, 52, "[ REFRESH ]", {
-      fontSize: "8px",
-      color: "#4488ff",
-      fontFamily: "monospace",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    this.refreshBtn.on("pointerdown", () => {
-      this.fetchRooms();
+    this.refreshBtn = new Button(this, cx - BUTTON_SIZE.width / 2 - 8, 96, "REFRESH", {
+      variant: "secondary",
+      onClick: () => this.fetchRooms(),
     });
 
-    this.createCreateButton();
+    this.createBtn = new Button(this, cx + BUTTON_SIZE.width / 2 + 8, 96, "CREATE ROOM", {
+      variant: "primary",
+      onClick: () => this.createRoom(),
+    });
+
     this.fetchRooms();
   }
 
-  private createCreateButton() {
-    const cx = this.scale.width / 2;
-
-    this.createBtn = this.add.text(cx, 68, "[ CREATE ROOM ]", {
-      fontSize: "10px",
-      color: "#44ff44",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    this.createBtn.on("pointerover", () => this.createBtn?.setColor("#88ff88"));
-    this.createBtn.on("pointerout", () => this.createBtn?.setColor("#44ff44"));
-
-    this.createBtn.on("pointerdown", async () => {
-      this.createBtn?.setText("[ CREATING... ]");
-      this.createBtn?.setColor("#888888");
-      try {
-        const { GameRoomState } = await import("@slayer-king/shared");
-        const room = await this.client?.create("game", {}, GameRoomState);
-        if (room) this.onJoinedRoom(room);
-        else {
-          this.createBtn?.setText("[ CREATE ROOM ]");
-          this.createBtn?.setColor("#ff4444");
-        }
-      } catch {
-        this.createBtn?.setText("[ CREATE ROOM ]");
-        this.createBtn?.setColor("#ff4444");
+  private async createRoom() {
+    this.createBtn?.setLabel("CREATING...");
+    this.createBtn?.setEnabled(false);
+    try {
+      const { GameRoomState } = await import("@slayer-king/shared");
+      const room = await this.client?.create("game", {}, GameRoomState);
+      if (room) this.onJoinedRoom(room);
+      else {
+        this.createBtn?.setLabel("CREATE ROOM");
+        this.createBtn?.setEnabled(true);
+        this.createBtn?.setColor(COLORS.danger);
       }
-    });
+    } catch {
+      this.createBtn?.setLabel("CREATE ROOM");
+      this.createBtn?.setEnabled(true);
+      this.createBtn?.setColor(COLORS.danger);
+    }
   }
 
   private async fetchRooms() {
-    this.statusText.setText("Loading rooms...");
+    this.statusText?.setText("Loading rooms...");
+    this.statusText?.setColor(COLORS.muted);
 
-    this.roomListTexts.forEach((t) => t.destroy());
-    this.roomListTexts = [];
+    this.clearRoomList();
 
     try {
       const res = await fetch("/rooms");
       const rooms: RoomInfo[] = await res.json();
 
       if (rooms.length === 0) {
-        this.statusText.setText("No rooms found. Create one!");
+        this.statusText?.setText("No rooms found. Create one!");
         return;
       }
 
-      this.statusText.setText(`${rooms.length} room(s) available:`);
+      this.statusText?.setText(`${rooms.length} room(s) available:`);
       const cx = this.scale.width / 2;
-      let y = 88;
+      let y = 136;
 
       for (const r of rooms) {
         const phase = r.metadata?.phase ?? "lobby";
         const playerCount = r.metadata?.playerCount ?? r.clients;
-        const joinable = phase === "lobby";
+        const full = playerCount >= r.maxClients;
+        const joinable = phase !== "gameover" && !full;
+        const inProgress = phase === "countdown" || phase === "playing";
 
         const label = `${joinable ? ">" : " "} [${playerCount}/${r.maxClients}] ${phase.toUpperCase()}  ID:${r.roomId.slice(0, 8)}`;
 
-        const t = this.add.text(cx, y, label, {
-          fontSize: "8px",
-          color: joinable ? "#44ccff" : "#555555",
-          fontFamily: "monospace",
-        }).setOrigin(0.5);
+        const color = !joinable
+          ? COLORS.dim
+          : inProgress
+            ? COLORS.warning
+            : COLORS.secondary;
 
-        if (joinable) {
-          t.setInteractive({ useHandCursor: true });
-          t.on("pointerover", () => t.setColor("#88ddff"));
-          t.on("pointerout", () => t.setColor("#44ccff"));
-          t.on("pointerdown", async () => {
-            t.setText("[ JOINING... ]");
-            t.setColor("#888888");
-            try {
-              const { GameRoomState } = await import("@slayer-king/shared");
-              const room = await this.client?.joinById(r.roomId, {}, GameRoomState);
-              if (room) this.onJoinedRoom(room);
-              else { t.setText(label); t.setColor("#ff4444"); }
-            } catch {
-              t.setText(label);
-              t.setColor("#ff4444");
-            }
-          });
-        }
+        const item = new RoomListItem(this, cx, y, label, {
+          color,
+          hoverColor: inProgress ? "#ffcc66" : COLORS.secondaryHover,
+          onJoin: joinable ? () => this.joinRoom(r.roomId, label, color) : undefined,
+        });
+        item.setData("roomId", r.roomId);
 
-        this.roomListTexts.push(t);
-        y += 16;
+        this.roomListItems.push(item);
+        y += 22;
       }
     } catch {
-      this.statusText.setText("Failed to fetch rooms");
+      this.statusText?.setText("Failed to fetch rooms");
+      this.statusText?.setColor(COLORS.danger);
+    }
+  }
+
+  private async joinRoom(roomId: string, label: string, color: string) {
+    const item = this.roomListItems.find((i) => i.getData("roomId") === roomId);
+    item?.setText("[ JOINING... ]");
+    item?.setColor(COLORS.muted);
+    try {
+      const { GameRoomState } = await import("@slayer-king/shared");
+      const room = await this.client?.joinById(roomId, {}, GameRoomState);
+      if (room) this.onJoinedRoom(room);
+      else {
+        item?.setText(label);
+        item?.setColor(COLORS.danger);
+      }
+    } catch {
+      item?.setText(label);
+      item?.setColor(COLORS.danger);
     }
   }
 
@@ -188,8 +173,10 @@ export class LobbyScene extends Phaser.Scene {
     this.clearRoomList();
     this.refreshBtn?.destroy();
     this.createBtn?.destroy();
-    this.showReadyButton();
-    this.showStartButton();
+    if (room.state.phase === "lobby") {
+      this.showReadyButton();
+      this.showStartButton();
+    }
 
     const stateHandler = () => {
       this.refreshInRoomUI();
@@ -201,46 +188,35 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private clearRoomList() {
-    for (const t of this.roomListTexts) {
-      if (t.active) t.destroy();
+    for (const item of this.roomListItems) {
+      if (item.active) item.destroy();
     }
-    this.roomListTexts = [];
-    this.statusText.setText("Joined room");
+    this.roomListItems = [];
+    this.statusText?.setText("Joined room");
+    this.statusText?.setColor(COLORS.muted);
   }
 
   private showReadyButton() {
     this.readyBtn?.destroy();
-
     const cx = this.scale.width / 2;
 
-    this.readyBtn = this.add.text(cx, 140, "[ READY ]", {
-      fontSize: "12px",
-      color: "#44ff44",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    this.readyBtn.on("pointerdown", () => {
-      this.room?.send("ready", { ready: true });
+    this.readyBtn = new Button(this, cx, 200, "READY", {
+      variant: "primary",
+      onClick: () => {
+        this.room?.send("ready", { ready: true });
+      },
     });
   }
 
   private showStartButton() {
     this.startBtn?.destroy();
-
     const cx = this.scale.width / 2;
 
-    this.startBtn = this.add.text(cx, 165, "[ START GAME ]", {
-      fontSize: "11px",
-      color: "#ff6644",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-    this.startBtn.on("pointerover", () => this.startBtn?.setColor("#ffaa88"));
-    this.startBtn.on("pointerout", () => this.startBtn?.setColor("#ff6644"));
-    this.startBtn.on("pointerdown", () => {
-      this.room?.send("startGame", {});
+    this.startBtn = new Button(this, cx, 200 + BUTTON_SIZE.height + SPACING.buttonGap, "START GAME", {
+      variant: "danger",
+      onClick: () => {
+        this.room?.send("startGame", {});
+      },
     });
   }
 
@@ -264,25 +240,25 @@ export class LobbyScene extends Phaser.Scene {
       playerList.push(`${p.team.toUpperCase()} ${ready}${me}`);
     });
 
-    this.statusText.setText(
+    this.statusText?.setText(
       playerList.length > 0 ? `Players:\n  ${playerList.join("\n  ")}` : "Waiting for players..."
     );
+    this.statusText?.setColor(COLORS.text);
 
     if (this.readyBtn) {
       const me = state.players.get(this.room.sessionId);
       if (me?.ready) {
-        this.readyBtn.setText("[ READY! ]");
-        this.readyBtn.setColor("#888888");
-        this.readyBtn.disableInteractive();
+        this.readyBtn.setLabel("READY!");
+        this.readyBtn.setEnabled(false);
       } else {
-        this.readyBtn.setText("[ READY ]");
-        this.readyBtn.setColor("#44ff44");
+        this.readyBtn.setLabel("READY");
+        this.readyBtn.setEnabled(true);
       }
     }
 
     if (state.phase === "countdown") {
-      this.countdownText.setVisible(true);
-      this.countdownText.setText(String(state.countdown));
+      this.countdownText?.setVisible(true);
+      this.countdownText?.setText(String(state.countdown));
       this.readyBtn?.setVisible(false);
       this.startBtn?.setVisible(false);
     }
