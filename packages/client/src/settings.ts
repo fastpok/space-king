@@ -2,6 +2,7 @@ export interface GameSettings {
   showFps: boolean;
   showServerGhost: boolean;
   showHitboxes: boolean;
+  showAttackHitboxes: boolean;
 }
 
 const STORAGE_KEY = "slayer-king-settings";
@@ -10,6 +11,7 @@ const DEFAULTS: GameSettings = {
   showFps: false,
   showServerGhost: false,
   showHitboxes: false,
+  showAttackHitboxes: false,
 };
 
 let current: GameSettings = { ...DEFAULTS };

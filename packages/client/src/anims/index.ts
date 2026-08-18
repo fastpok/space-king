@@ -28,6 +28,7 @@ function createSoldierAnims(scene: Phaser.Scene, team: "blue" | "gold", prefix: 
   createStripAnim(scene, ANIM_KEYS[`${prefix}_walk`],   sheets.walk.key,   sheets.walk.frames,   12, -1);
   createStripAnim(scene, ANIM_KEYS[`${prefix}_air`],    sheets.air.key,    sheets.air.frames,    10, -1);
   createStripAnim(scene, ANIM_KEYS[`${prefix}_attack`], sheets.attack.key, sheets.attack.frames, 16, 0);
+  createStripAnim(scene, ANIM_KEYS[`${prefix}_death`],  sheets.death.key,  sheets.death.frames,  10, 0);
 }
 
 export function loadCharacterAssets(scene: Phaser.Scene) {

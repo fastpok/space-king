@@ -6,9 +6,11 @@ import {
   SOLDIER_FRAME_HEIGHT,
   SOLDIER_HITBOX_WIDTH,
   SOLDIER_HITBOX_HEIGHT,
+  ATTACK_RANGE,
   TICK_RATE,
   TILE_SIZE,
-  createTestMap,
+  LEVEL_MAP,
+  LEVEL_MAP_DATA,
   createBody,
   applyInput,
   stepPhysics,
@@ -16,9 +18,10 @@ import {
   type MapData,
 } from "@slayer-king/shared";
 import { InputManager, type InputState } from "../input/InputManager";
-import { MapRenderer } from "../render/MapRenderer";
+import { generateTileset, TILESET_KEY } from "../render/TilesetGenerator";
 import { getSettings } from "../settings";
 import { ANIM_KEYS } from "../anims/characterAnims";
+import { Button, Label, Panel, COLORS } from "../ui";
 
 const INTERP_DELAY = 50;
 const MAX_BUFFER = 120;
@@ -26,6 +29,9 @@ const FIXED_DT_MS = TICK_RATE * 1000;
 const MAX_CATCHUP_MS = 250;
 const HP_BAR_WIDTH = 32;
 const HP_BAR_HEIGHT = 5;
+const DECOR_SCALE = 2;
+const TREE_BOTTOM_PAD = 7;
+const BUSH_BOTTOM_PAD = 1;
 
 function animPrefix(team: string, role: string): string {
   return `${role}_${team}`;
@@ -51,12 +57,14 @@ interface PlayerDisplay {
   hpBarFill: Phaser.GameObjects.Rectangle;
   serverGhost: Phaser.GameObjects.Rectangle;
   hitbox: Phaser.GameObjects.Rectangle;
+  attackHitbox: Phaser.GameObjects.Rectangle;
   buffer: PosSnapshot[];
   lastX: number;
   lastY: number;
   role: string;
   team: string;
   wasAttacking: boolean;
+  wasAlive: boolean;
   lastHitSeq: number;
   lastAttackSeq: number;
   lastFacingRight: boolean;
@@ -70,7 +78,7 @@ interface PlayerDisplay {
 export class GameScene extends Phaser.Scene {
   private room!: Room<GameRoomState>;
   private inputManager!: InputManager;
-  private mapRenderer!: MapRenderer;
+  private groundLayer?: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
   private playerDisplays = new Map<string, PlayerDisplay>();
   private gameOverOverlay?: Phaser.GameObjects.Container;
 
@@ -86,6 +94,12 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { room: Room<GameRoomState> }) {
     this.room = data.room;
+    this.playerDisplays.clear();
+    this.gameOverOverlay = undefined;
+    this.localBody = undefined;
+    this.pendingInputs = [];
+    this.inputSeq = 0;
+    this.tickAccumulator = 0;
   }
 
   create() {
@@ -93,18 +107,27 @@ export class GameScene extends Phaser.Scene {
     sky.fillGradientStyle(0x6ec6ff, 0x6ec6ff, 0xcdeeff, 0xcdeeff, 1);
     sky.fillRect(0, 0, this.scale.width, this.scale.height);
 
-    this.mapRenderer = new MapRenderer(this);
-    this.map = createTestMap();
-    this.mapRenderer.create(this.map);
+    generateTileset(this);
+    this.map = LEVEL_MAP_DATA;
+
+    const phaserGrid = LEVEL_MAP.grid.map((row) => row.map((gid) => gid - 1));
+    const tilemap = this.make.tilemap({
+      data: phaserGrid,
+      tileWidth: TILE_SIZE,
+      tileHeight: TILE_SIZE,
+    });
+    tilemap.addTilesetImage(TILESET_KEY, TILESET_KEY, TILE_SIZE, TILE_SIZE);
+    this.groundLayer = tilemap.createLayer(0, TILESET_KEY);
+    this.groundLayer.setDepth(-1);
 
     // Native-scale decor, anchored to the test map's floor top and spread
     // across the width as fractions of screen size so it scales with the map.
     const floorTopY = (this.map.rows - 4) * TILE_SIZE;
     const w = this.scale.width;
-    this.add.image(w * 0.086, floorTopY, "forest-tree-1").setOrigin(0.5, 1).setDepth(-1.5);
-    this.add.image(w * 0.180, floorTopY, "forest-bush-1").setOrigin(0.5, 1).setDepth(-1.5);
-    this.add.image(w * 0.906, floorTopY, "forest-tree-1").setOrigin(0.5, 1).setDepth(-1.5);
-    this.add.image(w * 0.820, floorTopY, "forest-bush-1").setOrigin(0.5, 1).setDepth(-1.5);
+    this.add.image(w * 0.086, floorTopY + TREE_BOTTOM_PAD * DECOR_SCALE, "forest-tree-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
+    this.add.image(w * 0.180, floorTopY + BUSH_BOTTOM_PAD * DECOR_SCALE, "forest-bush-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
+    this.add.image(w * 0.906, floorTopY + TREE_BOTTOM_PAD * DECOR_SCALE, "forest-tree-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
+    this.add.image(w * 0.820, floorTopY + BUSH_BOTTOM_PAD * DECOR_SCALE, "forest-bush-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],
@@ -121,7 +144,7 @@ export class GameScene extends Phaser.Scene {
 
     this.events.once("shutdown", () => {
       this.inputManager.destroy();
-      this.mapRenderer.destroy();
+      this.groundLayer?.destroy();
     });
   }
 
@@ -226,6 +249,29 @@ export class GameScene extends Phaser.Scene {
       } else {
         display.hitbox.setVisible(false);
       }
+
+      const showAttackHitboxes = getSettings().showAttackHitboxes;
+      if (showAttackHitboxes && display.wasAttacking) {
+        const bodyX = sessionId === this.room.sessionId && this.localBody
+          ? this.localBody.x
+          : display.buffer[display.buffer.length - 1]?.x ?? 0;
+        const bodyY = sessionId === this.room.sessionId && this.localBody
+          ? this.localBody.y
+          : display.buffer[display.buffer.length - 1]?.y ?? 0;
+        const facingRight = sessionId === this.room.sessionId && this.localBody
+          ? this.localBody.facingRight
+          : display.lastFacingRight;
+
+        const attackX = facingRight
+          ? bodyX + SOLDIER_HITBOX_WIDTH
+          : bodyX - ATTACK_RANGE;
+
+        display.attackHitbox.setPosition(attackX, bodyY);
+        display.attackHitbox.setSize(ATTACK_RANGE, SOLDIER_HITBOX_HEIGHT);
+        display.attackHitbox.setVisible(true);
+      } else {
+        display.attackHitbox.setVisible(false);
+      }
     }
   }
 
@@ -284,41 +330,58 @@ export class GameScene extends Phaser.Scene {
       display.serverGhost.setSize(SOLDIER_HITBOX_WIDTH, SOLDIER_HITBOX_HEIGHT);
 
       const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp / player.maxHp) : 0;
-      display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
+      const alive = player.alive;
 
-      // Server-authoritative events: sequence counters instead of value diffs, so a hit/attack
-      // is never missed even if two happen between snapshots or hp stops changing (future shields etc).
       const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
+      const deathKey = ANIM_KEYS[`${prefix}_death` as keyof typeof ANIM_KEYS];
 
-      if (player.hitSeq !== display.lastHitSeq) {
-        // Brief white flash instead of a dedicated hit animation -- doesn't block movement/attack anims.
-        this.tweens.killTweensOf(display.sprite);
-        display.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-        this.tweens.add({
-          targets: display.sprite,
-          alpha: { from: 1, to: 1 },
-          duration: 80,
-          onComplete: () => display.sprite.clearTint(),
-        });
-      }
+      // Track server event sequences in both branches so a death never leaves a stale
+      // counter that would fire a spurious flash/attack on respawn.
+      const hitChanged = player.hitSeq !== display.lastHitSeq;
+      const attackChanged = player.attackSeq !== display.lastAttackSeq;
       display.lastHitSeq = player.hitSeq;
-
-      // Local attacks are triggered instantly on input (see runLocalPrediction) for responsiveness;
-      // remote players have no other signal, so they rely entirely on the server's attackSeq.
-      if (!isLocal && player.attackSeq !== display.lastAttackSeq) {
-        display.wasAttacking = true;
-        display.sprite.play(attackKey);
-      }
       display.lastAttackSeq = player.attackSeq;
 
-      if (player.hp <= 0) {
-        display.sprite.setAlpha(0.3);
-        display.hpBarBg.setVisible(false);
-        display.hpBarFill.setVisible(false);
-      } else {
-        display.sprite.setAlpha(1);
-        display.hpBarBg.setVisible(true);
+      if (!alive) {
+        // Dead: clear any in-flight hit flash / attack state and play the death anim once
+        // (guarded by the current-anim check so it never restarts). The HP bar naturally
+        // empties as hp hits 0.
+        if (display.wasAlive) {
+          this.tweens.killTweensOf(display.sprite);
+          display.sprite.clearTint().setAlpha(1);
+          display.wasAttacking = false;
+        }
+        if (display.sprite.anims.currentAnim?.key !== deathKey) {
+          display.sprite.play(deathKey);
+        }
+        display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
         display.hpBarFill.setVisible(true);
+        display.hpBarBg.setVisible(true);
+      } else {
+        display.hpBarFill.setFillStyle(0x44dd44);
+        display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
+        display.hpBarFill.setVisible(true);
+        display.hpBarBg.setVisible(true);
+        display.sprite.setAlpha(1);
+
+        if (hitChanged) {
+          // Brief white flash instead of a dedicated hit animation -- doesn't block movement/attack anims.
+          this.tweens.killTweensOf(display.sprite);
+          display.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+          this.tweens.add({
+            targets: display.sprite,
+            alpha: { from: 1, to: 1 },
+            duration: 80,
+            onComplete: () => display.sprite.clearTint(),
+          });
+        }
+
+        // Local attacks are triggered instantly on input (see runLocalPrediction) for responsiveness;
+        // remote players have no other signal, so they rely entirely on the server's attackSeq.
+        if (!isLocal && attackChanged) {
+          display.wasAttacking = true;
+          display.sprite.play(attackKey);
+        }
 
         const dx = player.x - display.lastX;
         const vy = player.vy;
@@ -364,6 +427,7 @@ export class GameScene extends Phaser.Scene {
       const finalKey = display.sprite.anims.currentAnim?.key;
       const isAttackActive = finalKey === attackKey && display.sprite.anims.isPlaying;
       display.wasAttacking = display.wasAttacking && isAttackActive;
+      display.wasAlive = alive;
     });
 
     for (const [sessionId, display] of this.playerDisplays) {
@@ -372,6 +436,7 @@ export class GameScene extends Phaser.Scene {
         display.hpBarBg.destroy();
         display.hpBarFill.destroy();
         display.serverGhost.destroy();
+        display.attackHitbox.destroy();
         this.playerDisplays.delete(sessionId);
       }
     }
@@ -429,18 +494,26 @@ export class GameScene extends Phaser.Scene {
     hitbox.setDepth(6);
     hitbox.setVisible(false);
 
+    const attackHitbox = this.add.rectangle(0, 0, ATTACK_RANGE, bodyH, 0xff6600, 0);
+    attackHitbox.setStrokeStyle(1, 0xff6600, 0.6);
+    attackHitbox.setOrigin(0, 0);
+    attackHitbox.setDepth(6);
+    attackHitbox.setVisible(false);
+
     return {
       sprite,
       hpBarBg,
       hpBarFill,
       serverGhost,
       hitbox,
+      attackHitbox,
       buffer: [],
       lastX: 0,
       lastY: 0,
       role,
       team,
       wasAttacking: false,
+      wasAlive: true,
       lastHitSeq: hitSeq,
       lastAttackSeq: attackSeq,
       lastFacingRight: true,
@@ -457,35 +530,18 @@ export class GameScene extends Phaser.Scene {
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
-    const bg = this.add.rectangle(cx, cy, 200, 100, 0x000000, 0.8);
-    bg.setDepth(10);
+    const panel = new Panel(this, cx, cy, 280, 170);
+    panel.setDepth(10);
 
-    const title = this.add.text(cx, cy - 25, `${winner.toUpperCase()} WINS!`, {
-      fontSize: "18px",
-      color: winner === "blue" ? "#4488ff" : "#ffaa00",
-      fontFamily: "monospace",
-      fontStyle: "bold",
-    });
-    title.setOrigin(0.5);
+    const title = new Label(this, cx, cy - 40, `${winner.toUpperCase()} WINS!`, "heading", winner === "blue" ? "#4488ff" : COLORS.warning);
     title.setDepth(11);
 
-    const backBtn = this.add.text(cx, cy + 15, "[ BACK TO LOBBY ]", {
-      fontSize: "10px",
-      color: "#44ff44",
-      fontFamily: "monospace",
-      fontStyle: "bold",
+    const backBtn = new Button(this, cx, cy + 40, "BACK TO LOBBY", {
+      variant: "primary",
+      onClick: () => this.scene.start("LobbyScene", { room: this.room }),
     });
-    backBtn.setOrigin(0.5);
     backBtn.setDepth(11);
-    backBtn.setInteractive({ useHandCursor: true });
 
-    backBtn.on("pointerover", () => backBtn.setColor("#88ff88"));
-    backBtn.on("pointerout", () => backBtn.setColor("#44ff44"));
-    backBtn.on("pointerdown", () => {
-      this.scene.start("LobbyScene", { room: this.room });
-    });
-
-    this.gameOverOverlay = this.add.container(0, 0, [bg, title, backBtn]);
-    this.gameOverOverlay.setDepth(10);
+    this.gameOverOverlay = panel;
   }
 }

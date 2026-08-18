@@ -5,11 +5,13 @@ export const ANIM_KEYS = {
   soldier_blue_walk: "soldier_blue_walk",
   soldier_blue_air: "soldier_blue_air",
   soldier_blue_attack: "soldier_blue_attack",
+  soldier_blue_death: "soldier_blue_death",
 
   soldier_gold_idle: "soldier_gold_idle",
   soldier_gold_walk: "soldier_gold_walk",
   soldier_gold_air: "soldier_gold_air",
   soldier_gold_attack: "soldier_gold_attack",
+  soldier_gold_death: "soldier_gold_death",
 } as const;
 
 // Soldiers use one horizontal filmstrip per animation (PixelLab-generated, east-facing,
@@ -32,11 +34,13 @@ export const SOLDIER_ANIM_SHEETS = {
     walk: soldierSheet("blue", "walk", 6),
     air: soldierSheet("blue", "air", 8),
     attack: soldierSheet("blue", "attack", 5),
+    death: soldierSheet("blue", "death", 7),
   },
   gold: {
     idle: soldierSheet("gold", "idle", 4),
     walk: soldierSheet("gold", "walk", 6),
     air: soldierSheet("gold", "air", 8),
     attack: soldierSheet("gold", "attack", 5),
+    death: soldierSheet("gold", "death", 7),
   },
 } as const;

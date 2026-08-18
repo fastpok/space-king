@@ -7,8 +7,8 @@ export const JUMP_VELOCITY = -425;
 export const SOLDIER_HP = 3;
 export const SOLDIER_DAMAGE = 1;
 export const SOLDIER_SPEED = 150;
-export const SOLDIER_HITBOX_WIDTH = 24;
-export const SOLDIER_HITBOX_HEIGHT = 48;
+export const SOLDIER_HITBOX_WIDTH = 36;
+export const SOLDIER_HITBOX_HEIGHT = 62;
 
 export const SOLDIER_FRAME_WIDTH = 64;
 export const SOLDIER_FRAME_HEIGHT = 64;

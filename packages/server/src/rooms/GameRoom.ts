@@ -15,7 +15,7 @@ import {
   WIN_SCORE,
   MAP_WIDTH,
   MAP_HEIGHT,
-  createTestMap,
+  LEVEL_MAP_DATA,
   createBody,
   applyInput,
   stepPhysics,
@@ -62,7 +62,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   onCreate() {
     this.state = new GameRoomState();
-    this.map = createTestMap();
+    this.map = LEVEL_MAP_DATA;
     this.maxClients = 8;
     this.updateMetadata();
     this.setSimulationInterval((dt) => this.gameLoop(dt), TICK_RATE * 1000);
@@ -96,15 +96,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   onJoin(client: Client) {
+    if (this.state.phase === "gameover") {
+      throw new Error("Room is over, join rejected");
+    }
+
     const team = this.blueTeamCount <= this.goldTeamCount ? "blue" : "gold";
     if (team === "blue") this.blueTeamCount++;
     else this.goldTeamCount++;
-
-    if (this.state.phase !== "lobby") {
-      this.blueTeamCount--;
-      this.goldTeamCount--;
-      return;
-    }
 
     const spawnX = team === "blue" ? 60 : MAP_WIDTH - 60;
     const spawnY = MAP_HEIGHT / 2;
@@ -299,6 +297,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
         if (target.hp <= 0) {
           target.respawnTimer = RESPAWN_TIME;
+          target.vx = 0;
+          target.vy = 0;
+
+          if (targetPlayer) {
+            targetPlayer.hp = 0;
+            targetPlayer.alive = false;
+          }
+
           if (attackerTeam === "blue") this.state.blueScore++;
           else this.state.goldScore++;
           this.checkVictory();
