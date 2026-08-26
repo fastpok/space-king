@@ -39,7 +39,12 @@ export class MenuScene extends Phaser.Scene {
       onClick: () => this.scene.start("BootScene"),
     });
 
-    new Button(this, cx, buttonY + BUTTON_SIZE.height + SPACING.buttonGap, "SETTINGS", {
+    new Button(this, cx, buttonY + BUTTON_SIZE.height + SPACING.buttonGap, "RULES", {
+      variant: "secondary",
+      onClick: () => this.scene.start("RulesScene"),
+    });
+
+    new Button(this, cx, buttonY + 2 * (BUTTON_SIZE.height + SPACING.buttonGap), "SETTINGS", {
       variant: "secondary",
       onClick: () => this.scene.start("SettingsScene"),
     });

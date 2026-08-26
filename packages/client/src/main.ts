@@ -6,6 +6,7 @@ import { LobbyScene } from "./scenes/LobbyScene";
 import { GameScene } from "./scenes/GameScene";
 import { FpsScene } from "./scenes/FpsScene";
 import { SettingsScene } from "./scenes/SettingsScene";
+import { RulesScene } from "./scenes/RulesScene";
 import { loadSettings } from "./settings";
 
 loadSettings();
@@ -25,7 +26,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [MenuScene, BootScene, LobbyScene, GameScene, FpsScene, SettingsScene],
+  scene: [MenuScene, BootScene, LobbyScene, GameScene, FpsScene, SettingsScene, RulesScene],
 });
 
 (window as unknown as Record<string, unknown>).__PHASER_GAME__ = game;
