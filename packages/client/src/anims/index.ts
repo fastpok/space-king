@@ -15,6 +15,12 @@ function createStripAnim(
   frameRate: number,
   repeat: number,
 ) {
+  // scene.anims is the game-wide AnimationManager, not per-scene -- BootScene
+  // re-runs createCharacterAnimations every time it's re-entered (e.g.
+  // Menu -> Play -> Menu -> Play), so without this guard every key already
+  // exists on the second pass and Phaser logs a warning for each one.
+  if (scene.anims.exists(key)) return;
+
   scene.anims.create({
     key,
     frames: scene.anims.generateFrameNumbers(sheetKey, { start: 0, end: frameCount - 1 }),
