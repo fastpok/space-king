@@ -1,8 +1,10 @@
 import {
   SOLDIER_FRAME_WIDTH,
   SOLDIER_FRAME_HEIGHT,
+  SOLDIER_ATTACK_FRAME_HEIGHT,
   KING_FRAME_WIDTH,
   KING_FRAME_HEIGHT,
+  KING_ATTACK_FRAME_HEIGHT,
   WORKER_FRAME_WIDTH,
   WORKER_FRAME_HEIGHT,
 } from "@slayer-king/shared";
@@ -63,12 +65,12 @@ function roleSheet(role: Role, team: Team, anim: string, frames: number, frameW:
   };
 }
 
-function soldierSheet(team: Team, anim: string, frames: number) {
-  return roleSheet("soldier", team, anim, frames, SOLDIER_FRAME_WIDTH, SOLDIER_FRAME_HEIGHT);
+function soldierSheet(team: Team, anim: string, frames: number, frameH: number = SOLDIER_FRAME_HEIGHT) {
+  return roleSheet("soldier", team, anim, frames, SOLDIER_FRAME_WIDTH, frameH);
 }
 
-function kingSheet(team: Team, anim: string, frames: number) {
-  return roleSheet("king", team, anim, frames, KING_FRAME_WIDTH, KING_FRAME_HEIGHT);
+function kingSheet(team: Team, anim: string, frames: number, frameH: number = KING_FRAME_HEIGHT) {
+  return roleSheet("king", team, anim, frames, KING_FRAME_WIDTH, frameH);
 }
 
 function workerSheet(team: Team, anim: string, frames: number) {
@@ -80,14 +82,14 @@ export const SOLDIER_ANIM_SHEETS = {
     idle: soldierSheet("blue", "idle", 4),
     walk: soldierSheet("blue", "walk", 6),
     air: soldierSheet("blue", "air", 8),
-    attack: soldierSheet("blue", "attack", 16),
+    attack: soldierSheet("blue", "attack", 4, SOLDIER_ATTACK_FRAME_HEIGHT),
     death: soldierSheet("blue", "death", 7),
   },
   gold: {
     idle: soldierSheet("gold", "idle", 4),
     walk: soldierSheet("gold", "walk", 6),
     air: soldierSheet("gold", "air", 8),
-    attack: soldierSheet("gold", "attack", 16),
+    attack: soldierSheet("gold", "attack", 4, SOLDIER_ATTACK_FRAME_HEIGHT),
     death: soldierSheet("gold", "death", 7),
   },
 } as const;
@@ -97,14 +99,14 @@ export const KING_ANIM_SHEETS = {
     idle: kingSheet("blue", "idle", 4),
     walk: kingSheet("blue", "walk", 6),
     air: kingSheet("blue", "air", 8),
-    attack: kingSheet("blue", "attack", 4),
+    attack: kingSheet("blue", "attack", 4, KING_ATTACK_FRAME_HEIGHT),
     death: kingSheet("blue", "death", 7),
   },
   gold: {
     idle: kingSheet("gold", "idle", 4),
     walk: kingSheet("gold", "walk", 6),
     air: kingSheet("gold", "air", 8),
-    attack: kingSheet("gold", "attack", 4),
+    attack: kingSheet("gold", "attack", 4, KING_ATTACK_FRAME_HEIGHT),
     death: kingSheet("gold", "death", 7),
   },
 } as const;

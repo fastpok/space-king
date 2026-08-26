@@ -27,6 +27,9 @@ export const SOLDIER_HITBOX_WIDTH = 36;
 export const SOLDIER_HITBOX_HEIGHT = 62;
 export const SOLDIER_FRAME_WIDTH = 64;
 export const SOLDIER_FRAME_HEIGHT = 64;
+// Attack sheet uses a taller canvas (same width) so the blade has room to
+// extend below the feet instead of getting cut off at the frame edge.
+export const SOLDIER_ATTACK_FRAME_HEIGHT = 104;
 
 export const KING_HP = 1;
 export const KING_DAMAGE = 1;
@@ -35,6 +38,8 @@ export const KING_HITBOX_WIDTH = 44;
 export const KING_HITBOX_HEIGHT = 76;
 export const KING_FRAME_WIDTH = 80;
 export const KING_FRAME_HEIGHT = 80;
+// See SOLDIER_ATTACK_FRAME_HEIGHT -- same reasoning, King's own scale.
+export const KING_ATTACK_FRAME_HEIGHT = 120;
 
 // Worker: the only role that can carry resources. No jetpack (a plain
 // ground jump instead) and unarmed (no dash-attack) -- still a one-hit kill
