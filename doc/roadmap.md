@@ -73,6 +73,7 @@ slayer-king/
 │           │   ├── MenuScene.ts     # title screen, Play button
 │           │   ├── LobbyScene.ts    # room list, join/ready (no role select)
 │           │   ├── SettingsScene.ts # toggles: FPS, server ghost, hitboxes
+│           │   ├── RulesScene.ts    # roles/combat/win conditions/controls reference
 │           │   ├── GameScene.ts     # gameplay, prediction, interpolation, map render
 │           │   └── FpsScene.ts      # FPS counter overlay
 │           ├── input/
@@ -235,6 +236,10 @@ different art direction (armored space-trooper parody instead of knights).
 - [x] Misc polish shipped alongside: death animation (see 5e), attack-hitbox debug toggle
       (`showAttackHitboxes` in [settings.ts](../packages/client/src/settings.ts)), and a server-side
       join guard rejecting joins once `phase === "gameover"`
+- [x] `RulesScene` — a RULES button on the main menu opens a rules screen (roles, combat, win
+      conditions, controls) built from the same `Panel`/`Label`/`Button` components, reading
+      `KING_KILLS_TO_WIN`/`RESOURCE_WIN_SCORE` from shared constants so it can't drift out of sync
+      with the actual thresholds
 
 ### Stage 8 — UI / HUD (partial — minimal readout only, see Stage 12)
 - [x] Always-on score readout (kills + resources per team, "X/Y" progress toward each win threshold)
