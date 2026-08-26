@@ -1,4 +1,16 @@
-import { TILE_SIZE, GRAVITY, JUMP_VELOCITY, MAP_WIDTH, MAP_HEIGHT, SOLDIER_SPEED, SOLDIER_HP, SOLDIER_DAMAGE, SOLDIER_HITBOX_WIDTH, SOLDIER_HITBOX_HEIGHT } from "./constants.js";
+import {
+  TILE_SIZE,
+  GRAVITY,
+  FLY_THRUST,
+  MAX_ASCEND_SPEED,
+  MAX_FALL_SPEED,
+  DASH_SPEED,
+  DASH_DURATION_MS,
+  ATTACK_COOLDOWN,
+  MAP_WIDTH,
+  MAP_HEIGHT,
+} from "./constants.js";
+import { ROLE_CONFIG, type RoleKey } from "./roles.js";
 import type { MapData } from "./map.js";
 
 export interface EntityBody {
@@ -10,31 +22,36 @@ export interface EntityBody {
   width: number;
   height: number;
   onGround: boolean;
-  role: "soldier";
+  role: RoleKey;
   hp: number;
   maxHp: number;
   damage: number;
   moveSpeed: number;
   attackCooldown: number;
+  dashTimer: number;
+  thrusting: boolean;
   facingRight: boolean;
   respawnTimer: number;
   spawnX: number;
   spawnY: number;
 }
 
-export function createBody(id: string, x: number, y: number): EntityBody {
+export function createBody(id: string, x: number, y: number, role: RoleKey = "soldier"): EntityBody {
+  const cfg = ROLE_CONFIG[role];
   return {
     id, x, y,
     vx: 0, vy: 0,
-    width: SOLDIER_HITBOX_WIDTH,
-    height: SOLDIER_HITBOX_HEIGHT,
+    width: cfg.hitboxW,
+    height: cfg.hitboxH,
     onGround: false,
-    role: "soldier",
-    hp: SOLDIER_HP,
-    maxHp: SOLDIER_HP,
-    damage: SOLDIER_DAMAGE,
-    moveSpeed: SOLDIER_SPEED,
+    role,
+    hp: cfg.hp,
+    maxHp: cfg.hp,
+    damage: cfg.damage,
+    moveSpeed: cfg.moveSpeed,
     attackCooldown: 0,
+    dashTimer: 0,
+    thrusting: false,
     facingRight: x < MAP_WIDTH / 2,
     respawnTimer: 0,
     spawnX: x,
@@ -42,7 +59,14 @@ export function createBody(id: string, x: number, y: number): EntityBody {
   };
 }
 
-export function applyInput(body: EntityBody, input: { left: boolean; right: boolean; jump: boolean; attack: boolean }): void {
+export interface PhysicsInput {
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+  attack: boolean;
+}
+
+export function applyInput(body: EntityBody, input: PhysicsInput): void {
   if (input.left) {
     body.vx = -body.moveSpeed;
     body.facingRight = false;
@@ -53,13 +77,32 @@ export function applyInput(body: EntityBody, input: { left: boolean; right: bool
     body.vx = 0;
   }
 
-  if (input.jump && body.onGround) {
-    body.vy = JUMP_VELOCITY;
+  const cfg = ROLE_CONFIG[body.role];
+  body.thrusting = cfg.canFly && input.jump;
+
+  if (cfg.canJump && input.jump && body.onGround) {
+    body.vy = cfg.jumpVelocity;
+  }
+
+  if (cfg.canAttack && input.attack && body.dashTimer <= 0 && body.attackCooldown <= 0) {
+    body.dashTimer = DASH_DURATION_MS;
+    body.attackCooldown = ATTACK_COOLDOWN;
   }
 }
 
 export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
-  body.vy += GRAVITY * dt;
+  if (body.attackCooldown > 0) {
+    body.attackCooldown = Math.max(0, body.attackCooldown - dt * 1000);
+  }
+
+  if (body.dashTimer > 0) {
+    body.vy = DASH_SPEED;
+    body.dashTimer = Math.max(0, body.dashTimer - dt * 1000);
+  } else if (body.thrusting) {
+    body.vy = Math.max(body.vy - FLY_THRUST * dt, -MAX_ASCEND_SPEED);
+  } else {
+    body.vy = Math.min(body.vy + GRAVITY * dt, MAX_FALL_SPEED);
+  }
 
   body.x += body.vx * dt;
   resolveHorizontal(body, map);
@@ -72,10 +115,15 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
     resolveCeiling(body, map);
   }
 
+  if (body.onGround) {
+    body.dashTimer = 0;
+  }
+
   if (body.y > MAP_HEIGHT) {
     body.y = MAP_HEIGHT - body.height;
     body.vy = 0;
     body.onGround = true;
+    body.dashTimer = 0;
   }
   if (body.y < 0) {
     body.y = 0;
@@ -83,6 +131,16 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
   }
   if (body.x < 0) body.x = 0;
   if (body.x > MAP_WIDTH - body.width) body.x = MAP_WIDTH - body.width;
+}
+
+// "Advance one tick" -- the one sequence both the server (authority) and the
+// client (local prediction) must agree on. `input` is nullable because a
+// body always keeps falling/dashing/thrusting under existing state even on
+// a tick with no fresh input (e.g. the server's input queue underran); only
+// applyInput needs a concrete input to run at all.
+export function stepBody(body: EntityBody, map: MapData, input: PhysicsInput | null, dt: number): void {
+  if (input) applyInput(body, input);
+  stepPhysics(body, map, dt);
 }
 
 function resolveHorizontal(body: EntityBody, map: MapData): void {

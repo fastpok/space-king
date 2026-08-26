@@ -1,8 +1,9 @@
 import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from "./constants.js";
 
 const COLS = Math.floor(MAP_WIDTH / TILE_SIZE);
-// ceil: 540/16 = 33.75, the extra half-row keeps the floor flush with the
-// bottom edge of the screen instead of leaving an 8px gap.
+// Both MAP_WIDTH and MAP_HEIGHT divide evenly by TILE_SIZE (1280/16=80,
+// 720/16=45), so floor/ceil agree here -- no fractional-row slack to worry
+// about the way the old 960x540 map needed.
 const ROWS = Math.ceil(MAP_HEIGHT / TILE_SIZE);
 
 export type MapData = {
@@ -30,16 +31,21 @@ export interface LevelMap {
   rows: number;
 }
 
-// Symmetric arena: floor + 4 platforms evenly spaced up the full height.
-// Lower pair sits 8 rows (~128px) above the floor, upper pair 8 rows above
-// that — both within the ~9-row max jump. Upper platforms step inward toward
-// the center; left and right halves mirror each other.
+// Symmetric arena: floor + 3 mirrored platform tiers (6 platforms), each 8
+// rows (~128px) above the one below. Now that movement is jetpack flight
+// rather than a fixed jump arc, the 8-row spacing is no longer a jump-height
+// constraint -- it's just a comfortable climb -- so a third tier fits above
+// the old two. Each tier steps further inward toward the center, narrowing
+// the top lane into a tighter, more contested space; left and right halves
+// mirror each other around the center column.
 const LEVEL_RECTS: LevelRect[] = [
   { col: 0, row: ROWS - 4, w: COLS, h: 4 }, // floor
-  { col: 6, row: ROWS - 12, w: 8, h: 2 }, // lower left
-  { col: COLS - 14, row: ROWS - 12, w: 8, h: 2 }, // lower right
-  { col: 14, row: ROWS - 20, w: 8, h: 2 }, // upper left
-  { col: COLS - 22, row: ROWS - 20, w: 8, h: 2 }, // upper right
+  { col: 10, row: ROWS - 12, w: 10, h: 2 }, // lower left
+  { col: COLS - 20, row: ROWS - 12, w: 10, h: 2 }, // lower right
+  { col: 20, row: ROWS - 20, w: 10, h: 2 }, // upper left
+  { col: COLS - 30, row: ROWS - 20, w: 10, h: 2 }, // upper right
+  { col: 28, row: ROWS - 28, w: 8, h: 2 }, // top left
+  { col: COLS - 36, row: ROWS - 28, w: 8, h: 2 }, // top right
 ];
 
 function buildGrid(rects: LevelRect[], cols: number, rows: number): number[][] {
@@ -79,3 +85,8 @@ export function createMapData(level: LevelMap): MapData {
 export const LEVEL_MAP: LevelMap = buildLevelMap(LEVEL_RECTS, COLS, ROWS);
 
 export const LEVEL_MAP_DATA: MapData = createMapData(LEVEL_MAP);
+
+// Top edge of the floor rect (LEVEL_RECTS[0]) in world pixels -- the base
+// markers sit here and delivery requires actually touching them (see
+// BASE_ZONE_HEIGHT in constants.ts and GameRoom.updateResources).
+export const FLOOR_TOP_Y = (ROWS - 4) * TILE_SIZE;
