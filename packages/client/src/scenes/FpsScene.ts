@@ -10,6 +10,10 @@ export class FpsScene extends Phaser.Scene {
   }
 
   create() {
+    // Toggling the FPS setting off/on stops+relaunches this scene, which
+    // previously leaked the old text object -- same bug as GameScene's.
+    this.children.removeAll(true);
+
     this.fpsText = this.add.text(4, 4, "FPS: --", {
       fontSize: "16px",
       color: COLORS.primary,

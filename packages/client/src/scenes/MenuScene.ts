@@ -15,6 +15,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    // Re-entering this scene (e.g. Lobby -> Back -> Menu) previously leaked
+    // every Label/Button/image from the last run -- same bug as GameScene's.
+    this.children.removeAll(true);
+
     if (getSettings().showFps && !this.scene.isActive("FpsScene")) {
       this.scene.launch("FpsScene");
     }

@@ -8,6 +8,10 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create() {
+    // Re-entering this scene previously leaked every Label/ToggleRow/Button
+    // from the last run -- same bug as GameScene's.
+    this.children.removeAll(true);
+
     const cx = this.scale.width / 2;
 
     new Label(this, cx, 60, "SETTINGS", "heading");
