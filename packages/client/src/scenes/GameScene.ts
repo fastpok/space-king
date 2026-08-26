@@ -186,6 +186,7 @@ export class GameScene extends Phaser.Scene {
 
     this.runLocalPrediction(delta);
     this.interpolatePlayers();
+    this.updateCarriedResources();
   }
 
   private runLocalPrediction(delta: number) {
@@ -499,19 +500,19 @@ export class GameScene extends Phaser.Scene {
     hpBarFill.setDepth(3);
 
     const serverGhost = this.add.rectangle(0, 0, bodyW, bodyH, 0xff0000, 0);
-    serverGhost.setStrokeStyle(1, 0xff0000, 0.6);
+    serverGhost.setStrokeStyle(2, 0xff0000, 0.6);
     serverGhost.setOrigin(0, 0);
     serverGhost.setDepth(5);
     serverGhost.setVisible(false);
 
     const hitbox = this.add.rectangle(0, 0, bodyW, bodyH, 0xffff00, 0);
-    hitbox.setStrokeStyle(1, 0xffff00, 0.6);
+    hitbox.setStrokeStyle(2, 0xffff00, 0.6);
     hitbox.setOrigin(0, 0);
     hitbox.setDepth(6);
     hitbox.setVisible(false);
 
-    const attackHitbox = this.add.rectangle(0, 0, bodyW, bodyH, 0x00ff00, 0);
-    attackHitbox.setStrokeStyle(1, 0x00ff00, 0.6);
+    const attackHitbox = this.add.rectangle(0, 0, bodyW, bodyH, 0xff00ff, 0);
+    attackHitbox.setStrokeStyle(2, 0xff00ff, 0.9);
     attackHitbox.setOrigin(0, 0);
     attackHitbox.setDepth(6);
     attackHitbox.setVisible(false);
@@ -554,7 +555,9 @@ export class GameScene extends Phaser.Scene {
         this.resourceDisplays.set(id, image);
       }
 
-      image.setPosition(resource.x, resource.y);
+      if (!resource.carriedBy) {
+        image.setPosition(resource.x, resource.y);
+      }
       image.setVisible(resource.active || !!resource.carriedBy);
     });
 
@@ -564,6 +567,26 @@ export class GameScene extends Phaser.Scene {
         this.resourceDisplays.delete(id);
       }
     }
+  }
+
+  private updateCarriedResources() {
+    const state = this.room.state;
+
+    state.resources.forEach((resource, id) => {
+      if (!resource.carriedBy) return;
+
+      const image = this.resourceDisplays.get(id);
+      const carrierDisplay = this.playerDisplays.get(resource.carriedBy);
+      if (!image || !carrierDisplay) return;
+
+      // Mirrors the server's carrierBody.x + width/2, carrierBody.y - 10 (GameRoom.updateResources),
+      // but derived from the carrier's client-rendered/interpolated sprite so the resource
+      // doesn't lag a network tick behind the character it's riding on.
+      const roleCfg = ROLE_CONFIG[decodeRole(carrierDisplay.role)];
+      const bodyX = carrierDisplay.sprite.x - carrierDisplay.offsetX;
+      const bodyY = carrierDisplay.sprite.y - carrierDisplay.offsetY;
+      image.setPosition(bodyX + roleCfg.hitboxW / 2, bodyY - 10);
+    });
   }
 
   private updateScoreLabel() {
