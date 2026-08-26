@@ -338,5 +338,31 @@ ways instead of one.
   - [x] Resource respawn removed — fixed pool of 4, first team to 3 wins; a resource dropped by a
         killed carrier stays where it fell instead of teleporting back to spawn (see Stage 10)
 
+### Stage 12g — Playtest follow-up round 2: taller attack canvas, cost transparency, more bugfixes ✅
+- [x] **Blade actually clears the feet**: the sword still read as clipped inside the frame, so used
+  `create_character_state` (`override_width`/`override_height`) to mint a dedicated taller "Attack
+  Stance" base pose per character — King 80×80 → 80×120, Soldier 64×64 → 104px tall — *before*
+  running `animate_character` pro mode on it, giving the blade genuine canvas room instead of relying
+  on post-hoc crop/pad. New `SOLDIER_ATTACK_FRAME_HEIGHT`/`KING_ATTACK_FRAME_HEIGHT` constants; the
+  attack sheet's per-animation `frameH` is now taller than idle/walk/air/death while width stays the
+  same, and the existing sprite-offset math (calibrated off the role's base frame height) naturally
+  extends the extra height downward from a fixed top-anchor — no GameScene changes needed. Side
+  effect: pushing both roles' max canvas dimension past 64px means pro mode's built-in frame-count
+  rule now gives *everyone* 4 frames (Soldier dropped from 16), which was also the user's ask
+  ("не слишком много кадров"). Cost: `create_character_state` (~20-40 gen/character) +
+  `animate_character` pro (20 gen/character/direction) ≈ 210 generations total, confirmed with the
+  user beforehand — checked via `get_balance` (1712 remaining before, 1502 after)
+- [x] **Bugfix**: attack frames showed an opaque white box behind the character instead of a
+  transparent background — the ImageMagick `-extent` step pads with an opaque matte by default; fixed
+  by adding `-background none` before `-extent` in the build pipeline and rebuilding all 4 attack
+  sheets (confirmed `TrueColorAlpha` on the output, matching the other sheets)
+- [x] Attack timing lengthened per playtest feedback: `DASH_DURATION_MS` 220→350ms, `ATTACK_COOLDOWN`
+  500→900ms (animation frame rate auto-adjusts since it's derived from `DASH_DURATION_MS`)
+- [x] **Bugfix**: economic delivery only checked the carrier's x-position, so being anywhere above the
+  base zone at any height counted as a delivery. `GameRoom.updateResources`'s `inBase` check is now a
+  full AABB overlap against the base marker's actual footprint — added `FLOOR_TOP_Y` (map.ts) and
+  `BASE_ZONE_HEIGHT` (matches the marker sprite's 88px height) to constants
+- [x] Attack-hitbox debug overlay recolored green (was orange, too close to the server-ghost's red)
+
 Not yet done: full HUD, sound, bots (Stages 8/7/9) — flight/dash-attack feel and role balance also
 haven't had a real playtest pass yet (Stage 11).
