@@ -24,6 +24,7 @@ import {
   stepBody,
   type MapData,
   type EntityBody,
+  type RoleKey,
 } from "@slayer-king/shared";
 
 interface StoredInput {
@@ -114,12 +115,15 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     });
 
     this.onMessage("selectRole", (client, message) => {
-      if (this.state.phase !== "lobby") return;
-      const role = (message as Record<string, unknown>).role;
-      if (typeof role !== "string" || !isRoleKey(role)) return;
-
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
+      // Lobby-phase players pick freely; a late joiner (pending) still gets
+      // to pick even though the room itself has moved past "lobby" -- they
+      // haven't entered the match yet (see "confirmJoin").
+      if (this.state.phase !== "lobby" && !player.pending) return;
+
+      const role = (message as Record<string, unknown>).role;
+      if (typeof role !== "string" || !isRoleKey(role)) return;
 
       if (role === "king") {
         let teamHasKing = false;
@@ -132,6 +136,62 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       }
 
       player.role = role;
+    });
+
+    this.onMessage("selectTeam", (client, message) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+      if (this.state.phase !== "lobby" && !player.pending) return;
+
+      const team = (message as Record<string, unknown>).team;
+      if (team !== "blue" && team !== "gold") return;
+      if (player.team === team) return;
+
+      if (player.team === "blue") this.blueTeamCount--;
+      else if (player.team === "gold") this.goldTeamCount--;
+      if (team === "blue") this.blueTeamCount++;
+      else this.goldTeamCount++;
+
+      player.team = team;
+
+      // Same one-king-per-team rule as selectRole: switching into a team
+      // that already has a king demotes the switcher rather than allowing
+      // two kings on one side.
+      if (player.role === "king") {
+        let teamHasKing = false;
+        this.state.players.forEach((p) => {
+          if (p.id !== client.sessionId && p.team === team && p.role === "king") {
+            teamHasKing = true;
+          }
+        });
+        if (teamHasKing) player.role = "soldier";
+      }
+
+      const body = this.sessions.get(client.sessionId)?.body;
+      if (body) {
+        body.spawnX = team === "blue" ? 60 : MAP_WIDTH - 60;
+        body.spawnY = MAP_HEIGHT / 2;
+      }
+    });
+
+    // Late joiner locking in the team/role they picked in the lobby-style
+    // screen the client still shows them post-lobby. Spawns their body/
+    // session now -- they were excluded from the simulation until this.
+    this.onMessage("confirmJoin", (client) => {
+      const player = this.state.players.get(client.sessionId);
+      if (!player || !player.pending) return;
+
+      player.pending = false;
+      const spawnX = player.team === "blue" ? 60 : MAP_WIDTH - 60;
+      const spawnY = MAP_HEIGHT / 2;
+      player.x = spawnX;
+      player.y = spawnY;
+
+      this.spawnSession(client.sessionId, spawnX, spawnY, decodeRole(player.role));
+      const body = this.sessions.get(client.sessionId)!.body;
+      player.hp = body.hp;
+      player.maxHp = body.maxHp;
+      player.alive = true;
     });
 
     this.onMessage("startGame", (client) => {
@@ -163,13 +223,24 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     player.y = spawnY;
     player.hp = ROLE_CONFIG.soldier.hp;
     player.maxHp = ROLE_CONFIG.soldier.hp;
+    // A late joiner (room already past the lobby) sits out of the
+    // simulation -- no body/session -- until they pick a team/role and send
+    // "confirmJoin" (see that handler). A lobby-phase joiner spawns in right
+    // away, same as before.
+    player.pending = this.state.phase !== "lobby";
 
     this.state.players.set(client.sessionId, player);
 
-    const body = createBody(client.sessionId, spawnX, spawnY, "soldier");
-    this.sessions.set(client.sessionId, createPlayerSession(body));
+    if (!player.pending) {
+      this.spawnSession(client.sessionId, spawnX, spawnY, "soldier");
+    }
 
     this.updateMetadata();
+  }
+
+  private spawnSession(sessionId: string, x: number, y: number, role: RoleKey) {
+    const body = createBody(sessionId, x, y, role);
+    this.sessions.set(sessionId, createPlayerSession(body));
   }
 
   onLeave(client: Client) {

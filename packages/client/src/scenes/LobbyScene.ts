@@ -10,20 +10,60 @@ interface RoomInfo {
   metadata?: { phase: string; playerCount: number };
 }
 
+// Vertical layout for the in-room screen. The BLUE/GOLD rosters sit in two
+// side-by-side columns (see refreshInRoomUI) so a full 8-player room doesn't
+// need twice the vertical space; the rows below are repositioned dynamically
+// each refresh to clear whichever column is currently taller.
+const STATS_Y = 90;
+const COLUMN_Y = 150;
+const COLUMN_OFFSET = 190;
+const CONTROLS_GAP = 30; // roster columns -> team header
+// Center-to-center distance between a header label and the button row next
+// to it. Sized for clearance on both edges: button half-height (22) + header
+// half-height (~10) + a visible gap (10) = 42, so titles never touch buttons.
+const HEADER_BUTTON_GAP = 42;
+// Center-to-center distance between two stacked button rows with no header
+// between them (role -> ready -> start).
+const BUTTON_ROW_GAP = BUTTON_SIZE.height + SPACING.buttonGap;
+const COUNTDOWN_Y = 460;
+
+// Placement for the rows at creation time, before refreshInRoomUI has
+// measured the rosters and repositioned them for real (see the *Y consts
+// computed there).
+const INITIAL_TEAM_HEADER_Y = COLUMN_Y + CONTROLS_GAP;
+const INITIAL_TEAM_BUTTONS_Y = INITIAL_TEAM_HEADER_Y + HEADER_BUTTON_GAP;
+const INITIAL_ROLE_HEADER_Y = INITIAL_TEAM_BUTTONS_Y + HEADER_BUTTON_GAP;
+const INITIAL_ROLE_BUTTONS_Y = INITIAL_ROLE_HEADER_Y + HEADER_BUTTON_GAP;
+const INITIAL_READY_Y = INITIAL_ROLE_BUTTONS_Y + BUTTON_ROW_GAP;
+
 export class LobbyScene extends Phaser.Scene {
   private client?: Client;
   private room?: Room<GameRoomState>;
   private roomListItems: RoomListItem[] = [];
   private statusText?: Label;
+  private matchStatsText?: Label;
+  private blueColumnText?: Label;
+  private goldColumnText?: Label;
+  private teamHeaderText?: Label;
+  private roleHeaderText?: Label;
   private countdownText?: Label;
   private readyBtn?: Button;
   private startBtn?: Button;
+  private joinBtn?: Button;
   private refreshBtn?: Button;
   private createBtn?: Button;
   private soldierBtn?: Button;
   private kingBtn?: Button;
   private workerBtn?: Button;
+  private blueTeamBtn?: Button;
+  private goldTeamBtn?: Button;
   private onChangeCleanup?: () => void;
+  // True when this client joined a room that was already past the lobby
+  // phase (countdown/playing). Late joiners get a team/role picker + an
+  // explicit JOIN GAME button instead of the ready/start flow, and the
+  // auto-transition-to-GameScene on phase "playing" is suppressed for them
+  // until they confirm, so they always get a chance to pick before entering.
+  private lateJoin = false;
 
   constructor() {
     super("LobbyScene");
@@ -43,12 +83,16 @@ export class LobbyScene extends Phaser.Scene {
     this.roomListItems = [];
     this.readyBtn = undefined;
     this.startBtn = undefined;
+    this.joinBtn = undefined;
     this.refreshBtn = undefined;
     this.createBtn = undefined;
     this.soldierBtn = undefined;
     this.kingBtn = undefined;
     this.workerBtn = undefined;
+    this.blueTeamBtn = undefined;
+    this.goldTeamBtn = undefined;
     this.onChangeCleanup = undefined;
+    this.lateJoin = false;
 
     const cx = this.scale.width / 2;
 
@@ -56,7 +100,15 @@ export class LobbyScene extends Phaser.Scene {
 
     this.statusText = new Label(this, cx, 58, "Loading rooms...", "body", COLORS.muted);
 
-    this.countdownText = new Label(this, cx, 280, "", "title", COLORS.warning);
+    this.matchStatsText = new Label(this, cx, STATS_Y, "", "body", COLORS.text);
+    this.blueColumnText = new Label(this, cx - COLUMN_OFFSET, COLUMN_Y, "", "body", COLORS.secondary);
+    this.goldColumnText = new Label(this, cx + COLUMN_OFFSET, COLUMN_Y, "", "body", COLORS.gold);
+    this.teamHeaderText = new Label(this, cx, 0, "SELECT TEAM", "body", COLORS.muted);
+    this.teamHeaderText.setVisible(false);
+    this.roleHeaderText = new Label(this, cx, 0, "SELECT ROLE", "body", COLORS.muted);
+    this.roleHeaderText.setVisible(false);
+
+    this.countdownText = new Label(this, cx, COUNTDOWN_Y, "", "title", COLORS.warning);
     this.countdownText.setVisible(false);
 
     new Button(this, cx, this.scale.height - 24, "BACK", {
@@ -184,8 +236,12 @@ export class LobbyScene extends Phaser.Scene {
     this.clearRoomList();
     this.refreshBtn?.destroy();
     this.createBtn?.destroy();
-    if (room.state.phase === "lobby") {
-      this.showRoleButtons();
+    this.lateJoin = room.state.phase !== "lobby";
+    this.showTeamButtons();
+    this.showRoleButtons();
+    if (this.lateJoin) {
+      this.showJoinButton();
+    } else {
       this.showReadyButton();
       this.showStartButton();
     }
@@ -208,30 +264,50 @@ export class LobbyScene extends Phaser.Scene {
     this.statusText?.setColor(COLORS.muted);
   }
 
+  private showTeamButtons() {
+    this.blueTeamBtn?.destroy();
+    this.goldTeamBtn?.destroy();
+    const cx = this.scale.width / 2;
+    const width = 120;
+    const step = width + 8;
+
+    this.blueTeamBtn = new Button(this, cx - step / 2, INITIAL_TEAM_BUTTONS_Y, "BLUE", {
+      width,
+      variant: "secondary",
+      onClick: () => this.room?.send("selectTeam", { team: "blue" }),
+    });
+
+    this.goldTeamBtn = new Button(this, cx + step / 2, INITIAL_TEAM_BUTTONS_Y, "GOLD", {
+      width,
+      variant: "secondary",
+      onClick: () => this.room?.send("selectTeam", { team: "gold" }),
+    });
+  }
+
   private showRoleButtons() {
-    this.soldierBtn?.destroy();
     this.kingBtn?.destroy();
+    this.soldierBtn?.destroy();
     this.workerBtn?.destroy();
     const cx = this.scale.width / 2;
     const width = 100;
     const step = width + 8;
 
-    this.soldierBtn = new Button(this, cx - step, 150, "SOLDIER", {
+    this.kingBtn = new Button(this, cx - step, INITIAL_ROLE_BUTTONS_Y, "KING", {
+      width,
+      variant: "secondary",
+      onClick: () => this.room?.send("selectRole", { role: "king" }),
+    });
+
+    this.soldierBtn = new Button(this, cx, INITIAL_ROLE_BUTTONS_Y, "SOLDIER", {
       width,
       variant: "secondary",
       onClick: () => this.room?.send("selectRole", { role: "soldier" }),
     });
 
-    this.workerBtn = new Button(this, cx, 150, "WORKER", {
+    this.workerBtn = new Button(this, cx + step, INITIAL_ROLE_BUTTONS_Y, "WORKER", {
       width,
       variant: "secondary",
       onClick: () => this.room?.send("selectRole", { role: "worker" }),
-    });
-
-    this.kingBtn = new Button(this, cx + step, 150, "KING", {
-      width,
-      variant: "secondary",
-      onClick: () => this.room?.send("selectRole", { role: "king" }),
     });
   }
 
@@ -239,7 +315,7 @@ export class LobbyScene extends Phaser.Scene {
     this.readyBtn?.destroy();
     const cx = this.scale.width / 2;
 
-    this.readyBtn = new Button(this, cx, 200, "READY", {
+    this.readyBtn = new Button(this, cx, INITIAL_READY_Y, "READY", {
       variant: "primary",
       onClick: () => {
         this.room?.send("ready", { ready: true });
@@ -251,10 +327,29 @@ export class LobbyScene extends Phaser.Scene {
     this.startBtn?.destroy();
     const cx = this.scale.width / 2;
 
-    this.startBtn = new Button(this, cx, 200 + BUTTON_SIZE.height + SPACING.buttonGap, "START GAME", {
+    this.startBtn = new Button(this, cx, INITIAL_READY_Y + BUTTON_ROW_GAP, "START GAME", {
       variant: "danger",
       onClick: () => {
         this.room?.send("startGame", {});
+      },
+    });
+  }
+
+  private showJoinButton() {
+    this.joinBtn?.destroy();
+    const cx = this.scale.width / 2;
+
+    this.joinBtn = new Button(this, cx, INITIAL_READY_Y, "JOIN GAME", {
+      variant: "primary",
+      onClick: () => {
+        if (!this.room) return;
+        this.lateJoin = false;
+        this.room.send("confirmJoin", {});
+        if (this.onChangeCleanup) {
+          this.onChangeCleanup();
+          this.onChangeCleanup = undefined;
+        }
+        this.scene.start("GameScene", { room: this.room });
       },
     });
   }
@@ -263,7 +358,11 @@ export class LobbyScene extends Phaser.Scene {
     if (!this.room) return;
     const state = this.room.state;
 
-    if (state.phase === "playing") {
+    // Players who were already in the lobby when the round started ride the
+    // countdown through to "playing" automatically. Late joiners (lateJoin)
+    // get to pick team/role first and confirm via the JOIN GAME button
+    // instead (see showJoinButton), so they're excluded from the auto-jump.
+    if (state.phase === "playing" && !this.lateJoin) {
       if (this.onChangeCleanup) {
         this.onChangeCleanup();
         this.onChangeCleanup = undefined;
@@ -272,19 +371,78 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
 
-    const playerList: string[] = [];
+    const counts = {
+      blue: { king: 0, soldier: 0, worker: 0 },
+      gold: { king: 0, soldier: 0, worker: 0 },
+    };
+    const columnRows = { blue: [] as string[], gold: [] as string[] };
     state.players.forEach((p) => {
+      const teamCounts = p.team === "blue" ? counts.blue : p.team === "gold" ? counts.gold : undefined;
+      const columnRow = p.team === "blue" ? columnRows.blue : p.team === "gold" ? columnRows.gold : undefined;
+      if (!teamCounts || !columnRow) return;
+      if (p.role in teamCounts) teamCounts[p.role as keyof typeof teamCounts]++;
+
       const me = p.id === this.room!.sessionId ? " (you)" : "";
       const ready = p.ready ? "[READY]" : "[...]";
-      playerList.push(`${p.team.toUpperCase()} ${p.role.toUpperCase()} ${ready}${me}`);
+      columnRow.push(`${p.role.toUpperCase()} ${ready}${me}`);
     });
 
-    this.statusText?.setText(
-      playerList.length > 0 ? `Players:\n  ${playerList.join("\n  ")}` : "Waiting for players..."
-    );
     this.statusText?.setColor(COLORS.text);
 
+    this.matchStatsText?.setText(
+      [
+        `Score  BLUE ${state.blueScore} - ${state.goldScore} GOLD`,
+        `Resources  BLUE ${state.blueResources} - ${state.goldResources} GOLD`,
+      ].join("\n"),
+    );
+
+    this.blueColumnText?.setText(
+      [
+        "BLUE",
+        `King:${counts.blue.king}  Soldier:${counts.blue.soldier}  Worker:${counts.blue.worker}`,
+        "",
+        ...(columnRows.blue.length > 0 ? columnRows.blue : ["(empty)"]),
+      ].join("\n"),
+    );
+    this.goldColumnText?.setText(
+      [
+        "GOLD",
+        `King:${counts.gold.king}  Soldier:${counts.gold.soldier}  Worker:${counts.gold.worker}`,
+        "",
+        ...(columnRows.gold.length > 0 ? columnRows.gold : ["(empty)"]),
+      ].join("\n"),
+    );
+
+    const colHeight = Math.max(this.blueColumnText?.height ?? 0, this.goldColumnText?.height ?? 0);
+    const teamHeaderY = COLUMN_Y + colHeight / 2 + CONTROLS_GAP;
+    const teamButtonsY = teamHeaderY + HEADER_BUTTON_GAP;
+    const roleHeaderY = teamButtonsY + HEADER_BUTTON_GAP;
+    const roleButtonsY = roleHeaderY + HEADER_BUTTON_GAP;
+    const readyY = roleButtonsY + BUTTON_ROW_GAP;
+    const startY = readyY + BUTTON_ROW_GAP;
+
+    this.blueTeamBtn?.setY(teamButtonsY);
+    this.goldTeamBtn?.setY(teamButtonsY);
+    this.kingBtn?.setY(roleButtonsY);
+    this.soldierBtn?.setY(roleButtonsY);
+    this.workerBtn?.setY(roleButtonsY);
+    this.readyBtn?.setY(readyY);
+    this.startBtn?.setY(startY);
+    this.joinBtn?.setY(readyY);
+
+    // Headers only make sense while the selection buttons they label exist.
+    const showSelectionUI = !!this.blueTeamBtn;
+    this.teamHeaderText?.setY(teamHeaderY);
+    this.teamHeaderText?.setVisible(showSelectionUI);
+    this.roleHeaderText?.setY(roleHeaderY);
+    this.roleHeaderText?.setVisible(showSelectionUI);
+
     const me = state.players.get(this.room.sessionId);
+
+    if (this.blueTeamBtn && this.goldTeamBtn) {
+      this.blueTeamBtn.setColor(me?.team === "blue" ? COLORS.primary : COLORS.secondary);
+      this.goldTeamBtn.setColor(me?.team === "gold" ? COLORS.primary : COLORS.secondary);
+    }
 
     if (this.soldierBtn && this.kingBtn && this.workerBtn) {
       this.soldierBtn.setColor(me?.role === "soldier" ? COLORS.primary : COLORS.secondary);
@@ -305,11 +463,21 @@ export class LobbyScene extends Phaser.Scene {
     if (state.phase === "countdown") {
       this.countdownText?.setVisible(true);
       this.countdownText?.setText(String(state.countdown));
-      this.soldierBtn?.setVisible(false);
-      this.kingBtn?.setVisible(false);
-      this.workerBtn?.setVisible(false);
-      this.readyBtn?.setVisible(false);
-      this.startBtn?.setVisible(false);
+      // Players riding their own lobby's countdown just watch it tick down --
+      // hide the pickers they already used. A late joiner arriving mid-
+      // countdown still needs the picker (and JOIN GAME) since they never
+      // got a lobby phase of their own to pick in.
+      if (!this.lateJoin) {
+        this.teamHeaderText?.setVisible(false);
+        this.roleHeaderText?.setVisible(false);
+        this.blueTeamBtn?.setVisible(false);
+        this.goldTeamBtn?.setVisible(false);
+        this.soldierBtn?.setVisible(false);
+        this.kingBtn?.setVisible(false);
+        this.workerBtn?.setVisible(false);
+        this.readyBtn?.setVisible(false);
+        this.startBtn?.setVisible(false);
+      }
     }
 
     if (state.phase === "gameover") {
