@@ -15,10 +15,12 @@
     "build:server": "pnpm run -C packages/server build",
     "build:client": "pnpm run -C packages/client build",
     "build": "pnpm run build:shared && pnpm run build:server && pnpm run build:client",
-    "type-check": "pnpm run -r type-check"
+    "type-check": "pnpm run -r type-check",
+    "test": "vitest run"
   },
   "devDependencies": {
     "concurrently": "^10.0.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
   }
 }
