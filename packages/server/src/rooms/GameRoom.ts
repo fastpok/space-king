@@ -2,23 +2,26 @@ import { Room, Client } from "@colyseus/core";
 import {
   GameRoomState,
   PlayerSchema,
-  ATTACK_RANGE,
-  ATTACK_COOLDOWN,
+  ResourceSchema,
   RESPAWN_TIME,
   COUNTDOWN_DURATION,
   SNAPSHOT_RATE,
   TICK_RATE,
-  SOLDIER_HP,
-  SOLDIER_HITBOX_WIDTH,
-  SOLDIER_HITBOX_HEIGHT,
-  SOLDIER_SPEED,
-  WIN_SCORE,
+  KING_KILLS_TO_WIN,
+  RESOURCE_WIN_SCORE,
+  RESOURCE_PICKUP_RADIUS,
+  ATTACK_HITBOX_REACH,
+  BASE_ZONE_HEIGHT,
+  FLOOR_TOP_Y,
+  BASE_ZONE_WIDTH,
   MAP_WIDTH,
   MAP_HEIGHT,
   LEVEL_MAP_DATA,
+  ROLE_CONFIG,
+  isRoleKey,
+  decodeRole,
   createBody,
-  applyInput,
-  stepPhysics,
+  stepBody,
   type MapData,
   type EntityBody,
 } from "@slayer-king/shared";
@@ -31,12 +34,36 @@ interface StoredInput {
   attack: boolean;
 }
 
-interface InputEntry {
-  queue: StoredInput[];
+// Everything the room tracks for one connected player, keyed by sessionId in
+// the single `sessions` map below. Created once in onJoin, destroyed once in
+// onLeave -- no field here can exist without the others, unlike the five
+// separately-maintained parallel maps this replaced.
+interface PlayerSession {
+  body: EntityBody;
+  inputQueue: StoredInput[];
   lastInput: StoredInput | null;
+  // Targets already hit by the current dash, so one dash can't multi-hit the
+  // same target across ticks. Cleared (not reallocated) each time a new dash
+  // starts -- see updateGameplay.
+  dashHits: Set<string>;
+  wasDashing: boolean;
+}
+
+function createPlayerSession(body: EntityBody): PlayerSession {
+  return { body, inputQueue: [], lastInput: null, dashHits: new Set(), wasDashing: false };
 }
 
 const MAX_CATCHUP_MS = 250;
+
+// Fixed, symmetric spawn points: floor center, open-air center above the top
+// platform tier (flight-only), and one mirrored pair on the lower platforms
+// near each team's side. Recomputed for the 1280x720 map (see map.ts).
+const RESOURCE_SPAWNS: { x: number; y: number }[] = [
+  { x: 640, y: 632 },
+  { x: 640, y: 232 },
+  { x: 240, y: 504 },
+  { x: 1040, y: 504 },
+];
 
 function isValidInput(msg: unknown): msg is StoredInput {
   return (
@@ -51,8 +78,7 @@ function isValidInput(msg: unknown): msg is StoredInput {
 }
 
 export class GameRoom extends Room<{ state: GameRoomState }> {
-  private bodies = new Map<string, EntityBody>();
-  private inputs = new Map<string, InputEntry>();
+  private sessions = new Map<string, PlayerSession>();
   private gameAccumulator = 0;
   private blueTeamCount = 0;
   private goldTeamCount = 0;
@@ -64,15 +90,16 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state = new GameRoomState();
     this.map = LEVEL_MAP_DATA;
     this.maxClients = 8;
+    this.resetResources();
     this.updateMetadata();
     this.setSimulationInterval((dt) => this.gameLoop(dt), TICK_RATE * 1000);
     this.setPatchRate(SNAPSHOT_RATE);
 
     this.onMessage("input", (client, message) => {
       if (!isValidInput(message)) return;
-      const entry = this.inputs.get(client.sessionId);
-      if (entry) {
-        entry.queue.push(message);
+      const session = this.sessions.get(client.sessionId);
+      if (session) {
+        session.inputQueue.push(message);
       }
     });
 
@@ -84,6 +111,27 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       player.ready = ready;
+    });
+
+    this.onMessage("selectRole", (client, message) => {
+      if (this.state.phase !== "lobby") return;
+      const role = (message as Record<string, unknown>).role;
+      if (typeof role !== "string" || !isRoleKey(role)) return;
+
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+
+      if (role === "king") {
+        let teamHasKing = false;
+        this.state.players.forEach((p) => {
+          if (p.id !== client.sessionId && p.team === player.team && p.role === "king") {
+            teamHasKing = true;
+          }
+        });
+        if (teamHasKing) return;
+      }
+
+      player.role = role;
     });
 
     this.onMessage("startGame", (client) => {
@@ -113,18 +161,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     player.role = "soldier";
     player.x = spawnX;
     player.y = spawnY;
-    player.hp = SOLDIER_HP;
-    player.maxHp = SOLDIER_HP;
+    player.hp = ROLE_CONFIG.soldier.hp;
+    player.maxHp = ROLE_CONFIG.soldier.hp;
 
     this.state.players.set(client.sessionId, player);
 
-    const body = createBody(client.sessionId, spawnX, spawnY);
-    this.bodies.set(client.sessionId, body);
-
-    this.inputs.set(client.sessionId, {
-      queue: [],
-      lastInput: null,
-    });
+    const body = createBody(client.sessionId, spawnX, spawnY, "soldier");
+    this.sessions.set(client.sessionId, createPlayerSession(body));
 
     this.updateMetadata();
   }
@@ -136,8 +179,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       else this.goldTeamCount--;
       this.state.players.delete(client.sessionId);
     }
-    this.bodies.delete(client.sessionId);
-    this.inputs.delete(client.sessionId);
+    this.sessions.delete(client.sessionId);
     this.updateMetadata();
   }
 
@@ -190,17 +232,22 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.updateMetadata();
 
     this.state.players.forEach((player) => {
-      const body = this.bodies.get(player.id);
+      const body = this.sessions.get(player.id)?.body;
       if (!body) return;
 
-      body.hp = SOLDIER_HP;
+      const role = decodeRole(player.role);
+      const cfg = ROLE_CONFIG[role];
+
+      body.role = role;
+      body.hp = cfg.hp;
       body.maxHp = body.hp;
-      body.moveSpeed = SOLDIER_SPEED;
-      body.width = SOLDIER_HITBOX_WIDTH;
-      body.height = SOLDIER_HITBOX_HEIGHT;
-      body.damage = 1;
+      body.moveSpeed = cfg.moveSpeed;
+      body.width = cfg.hitboxW;
+      body.height = cfg.hitboxH;
+      body.damage = cfg.damage;
       body.respawnTimer = 0;
       body.attackCooldown = 0;
+      body.dashTimer = 0;
 
       player.hp = body.hp;
       player.maxHp = body.maxHp;
@@ -212,13 +259,33 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       body.y = body.spawnY;
       body.vx = 0;
       body.vy = 0;
+      player.carrying = false;
+    });
+
+    this.state.blueResources = 0;
+    this.state.goldResources = 0;
+    this.resetResources();
+  }
+
+  private resetResources() {
+    RESOURCE_SPAWNS.forEach((spawn, i) => {
+      const id = `resource-${i}`;
+      let resource = this.state.resources.get(id);
+      if (!resource) {
+        resource = new ResourceSchema();
+        resource.id = id;
+        this.state.resources.set(id, resource);
+      }
+      resource.x = spawn.x;
+      resource.y = spawn.y;
+      resource.active = true;
+      resource.carriedBy = "";
     });
   }
 
   private updateGameplay(dt: number) {
-    for (const [sessionId, entry] of this.inputs) {
-      const body = this.bodies.get(sessionId);
-      if (!body) continue;
+    for (const [sessionId, session] of this.sessions) {
+      const body = session.body;
 
       if (body.respawnTimer > 0) {
         body.respawnTimer -= dt * 1000;
@@ -228,24 +295,23 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         continue;
       }
 
-      if (body.attackCooldown > 0) {
-        body.attackCooldown -= dt * 1000;
-      }
+      const dequeued = session.inputQueue.length > 0 ? session.inputQueue.shift()! : null;
+      if (dequeued) session.lastInput = dequeued;
 
-      const dequeued = entry.queue.length > 0 ? entry.queue.shift()! : null;
+      stepBody(body, this.map, dequeued ?? session.lastInput, dt);
 
-      if (dequeued) {
-        if (dequeued.attack && body.attackCooldown <= 0) {
-          this.performAttack(sessionId);
-          body.attackCooldown = ATTACK_COOLDOWN;
+      const isDashing = body.dashTimer > 0;
+      if (isDashing && !session.wasDashing) {
+        session.dashHits.clear();
+        const player = this.state.players.get(sessionId);
+        if (player) {
+          player.attackSeq++;
         }
-        applyInput(body, dequeued);
-        entry.lastInput = dequeued;
-      } else if (entry.lastInput) {
-        applyInput(body, entry.lastInput);
       }
-
-      stepPhysics(body, this.map, dt);
+      session.wasDashing = isDashing;
+      if (isDashing) {
+        this.checkDashHits(sessionId, session);
+      }
 
       const player = this.state.players.get(sessionId);
       if (player) {
@@ -257,54 +323,118 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         player.lastProcessedInputSeq = dequeued ? dequeued.seq : player.lastProcessedInputSeq;
       }
     }
+
+    this.updateResources();
   }
 
-  private performAttack(attackerSessionId: string) {
-    const attacker = this.bodies.get(attackerSessionId);
-    if (!attacker || attacker.hp <= 0) return;
+  private updateResources() {
+    this.state.resources.forEach((resource) => {
+      if (resource.carriedBy) {
+        const carrierBody = this.sessions.get(resource.carriedBy)?.body;
+        const carrierPlayer = this.state.players.get(resource.carriedBy);
 
-    const attackerPlayer = this.state.players.get(attackerSessionId);
-    if (attackerPlayer) {
-      attackerPlayer.attackSeq++;
-      attackerPlayer.attackMoving = Math.abs(attacker.vx) > 0;
-    }
+        if (!carrierBody || !carrierPlayer || carrierPlayer.hp <= 0) {
+          // Dropped by a killed/disconnected carrier -- stays exactly where
+          // it fell, active and uncarried, so the pickup check below can
+          // pick it back up immediately. No respawn, no teleport to spawn.
+          if (carrierPlayer) carrierPlayer.carrying = false;
+          resource.carriedBy = "";
+          return;
+        }
 
-    const attackX = attacker.facingRight
-      ? attacker.x + attacker.width
-      : attacker.x - ATTACK_RANGE;
-    const attackW = ATTACK_RANGE;
-    const attackH = attacker.height;
-    const attackY = attacker.y;
+        resource.x = carrierBody.x + carrierBody.width / 2;
+        resource.y = carrierBody.y - 10;
 
-    for (const [sessionId, target] of this.bodies) {
+        // Must actually touch the base marker, not just be anywhere above
+        // its x-range -- AABB overlap against the marker's footprint.
+        const inBaseX = carrierPlayer.team === "blue"
+          ? carrierBody.x < BASE_ZONE_WIDTH
+          : carrierBody.x + carrierBody.width > MAP_WIDTH - BASE_ZONE_WIDTH;
+        const inBaseY = carrierBody.y + carrierBody.height > FLOOR_TOP_Y - BASE_ZONE_HEIGHT
+          && carrierBody.y < FLOOR_TOP_Y;
+        const inBase = inBaseX && inBaseY;
+
+        if (inBase) {
+          if (carrierPlayer.team === "blue") this.state.blueResources++;
+          else this.state.goldResources++;
+
+          // Delivered resources don't respawn -- gone for the rest of the
+          // match, out of the fixed RESOURCE_COUNT pool.
+          carrierPlayer.carrying = false;
+          resource.carriedBy = "";
+          resource.active = false;
+          this.checkVictory();
+        }
+        return;
+      }
+
+      if (!resource.active) return;
+
+      this.sessions.forEach(({ body }, sessionId) => {
+        if (resource.carriedBy) return;
+        if (!ROLE_CONFIG[body.role].canCarry || body.hp <= 0) return;
+
+        const player = this.state.players.get(sessionId);
+        if (!player || player.carrying) return;
+
+        const dx = body.x + body.width / 2 - resource.x;
+        const dy = body.y + body.height / 2 - resource.y;
+        if (dx * dx + dy * dy <= RESOURCE_PICKUP_RADIUS * RESOURCE_PICKUP_RADIUS) {
+          resource.carriedBy = sessionId;
+          player.carrying = true;
+        }
+      });
+    });
+  }
+
+  private checkDashHits(attackerSessionId: string, attackerSession: PlayerSession) {
+    const attacker = attackerSession.body;
+    if (attacker.hp <= 0) return;
+
+    const attackerTeam = this.getPlayerTeam(attackerSessionId);
+    if (!attackerTeam) return;
+
+    const hits = attackerSession.dashHits;
+
+    // The blade's hit zone: a rect below the attacker's feet, not the body
+    // itself -- matches the "sword thrust below the character" attack pose.
+    const hitboxX = attacker.x;
+    const hitboxY = attacker.y + attacker.height;
+    const hitboxW = attacker.width;
+    const hitboxH = ATTACK_HITBOX_REACH;
+
+    for (const [sessionId, { body: target }] of this.sessions) {
       if (sessionId === attackerSessionId) continue;
       if (target.hp <= 0) continue;
+      if (hits.has(sessionId)) continue;
 
-      const attackerTeam = this.getPlayerTeam(attackerSessionId);
       const targetTeam = this.getPlayerTeam(sessionId);
-      if (!attackerTeam || !targetTeam || attackerTeam === targetTeam) continue;
+      if (!targetTeam || targetTeam === attackerTeam) continue;
 
-      if (
-        attackX < target.x + target.width &&
-        attackX + attackW > target.x &&
-        attackY < target.y + target.height &&
-        attackY + attackH > target.y
-      ) {
-        target.hp -= attacker.damage;
+      const overlaps =
+        hitboxX < target.x + target.width &&
+        hitboxX + hitboxW > target.x &&
+        hitboxY < target.y + target.height &&
+        hitboxY + hitboxH > target.y;
+      if (!overlaps) continue;
 
-        const targetPlayer = this.state.players.get(sessionId);
-        if (targetPlayer) targetPlayer.hitSeq++;
+      hits.add(sessionId);
+      target.hp -= attacker.damage;
 
-        if (target.hp <= 0) {
-          target.respawnTimer = RESPAWN_TIME;
-          target.vx = 0;
-          target.vy = 0;
+      const targetPlayer = this.state.players.get(sessionId);
+      if (targetPlayer) targetPlayer.hitSeq++;
 
-          if (targetPlayer) {
-            targetPlayer.hp = 0;
-            targetPlayer.alive = false;
-          }
+      if (target.hp <= 0) {
+        target.respawnTimer = RESPAWN_TIME;
+        target.vx = 0;
+        target.vy = 0;
 
+        if (targetPlayer) {
+          targetPlayer.hp = 0;
+          targetPlayer.alive = false;
+        }
+
+        if (targetPlayer?.role === "king") {
           if (attackerTeam === "blue") this.state.blueScore++;
           else this.state.goldScore++;
           this.checkVictory();
@@ -314,13 +444,26 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private checkVictory() {
-    if (this.state.blueScore >= WIN_SCORE) {
-      this.state.winner = "blue";
-      this.state.phase = "gameover";
-      this.gameoverMs = 5000;
-      this.updateMetadata();
-    } else if (this.state.goldScore >= WIN_SCORE) {
-      this.state.winner = "gold";
+    let winner: string | null = null;
+    let condition: "military" | "economic" | null = null;
+
+    if (this.state.blueScore >= KING_KILLS_TO_WIN) {
+      winner = "blue";
+      condition = "military";
+    } else if (this.state.goldScore >= KING_KILLS_TO_WIN) {
+      winner = "gold";
+      condition = "military";
+    } else if (this.state.blueResources >= RESOURCE_WIN_SCORE) {
+      winner = "blue";
+      condition = "economic";
+    } else if (this.state.goldResources >= RESOURCE_WIN_SCORE) {
+      winner = "gold";
+      condition = "economic";
+    }
+
+    if (winner && condition) {
+      this.state.winner = winner;
+      this.state.winCondition = condition;
       this.state.phase = "gameover";
       this.gameoverMs = 5000;
       this.updateMetadata();
@@ -337,19 +480,28 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private resetToLobby() {
     this.state.phase = "lobby";
     this.state.winner = "";
+    this.state.winCondition = "";
     this.state.countdown = 0;
     this.state.blueScore = 0;
     this.state.goldScore = 0;
+    this.state.blueResources = 0;
+    this.state.goldResources = 0;
+    this.resetResources();
     this.updateMetadata();
 
     this.state.players.forEach((player) => {
+      const role = decodeRole(player.role);
+      const cfg = ROLE_CONFIG[role];
+
       player.ready = false;
       player.alive = true;
-      player.hp = SOLDIER_HP;
-      player.maxHp = player.hp;
+      player.hp = cfg.hp;
+      player.maxHp = cfg.hp;
+      player.carrying = false;
 
-      const body = this.bodies.get(player.id);
-      if (body) {
+      const session = this.sessions.get(player.id);
+      if (session) {
+        const body = session.body;
         body.x = body.spawnX;
         body.y = body.spawnY;
         body.vx = 0;
@@ -357,6 +509,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         body.hp = body.maxHp;
         body.respawnTimer = 0;
         body.attackCooldown = 0;
+        body.dashTimer = 0;
+        session.dashHits.clear();
+        session.wasDashing = false;
         player.x = body.spawnX;
         player.y = body.spawnY;
       }
@@ -364,7 +519,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private respawnPlayer(sessionId: string) {
-    const body = this.bodies.get(sessionId);
+    const body = this.sessions.get(sessionId)?.body;
     const player = this.state.players.get(sessionId);
     if (!body || !player) return;
 
