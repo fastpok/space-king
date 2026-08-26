@@ -20,6 +20,9 @@ export class LobbyScene extends Phaser.Scene {
   private startBtn?: Button;
   private refreshBtn?: Button;
   private createBtn?: Button;
+  private soldierBtn?: Button;
+  private kingBtn?: Button;
+  private workerBtn?: Button;
   private onChangeCleanup?: () => void;
 
   constructor() {
@@ -32,11 +35,19 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   create() {
+    // Re-entering this scene (e.g. GameScene -> LobbyScene after a round)
+    // previously leaked every Label/Button from the last run -- same class of
+    // bug as GameScene's, see its create() for the full explanation.
+    this.children.removeAll(true);
+
     this.roomListItems = [];
     this.readyBtn = undefined;
     this.startBtn = undefined;
     this.refreshBtn = undefined;
     this.createBtn = undefined;
+    this.soldierBtn = undefined;
+    this.kingBtn = undefined;
+    this.workerBtn = undefined;
     this.onChangeCleanup = undefined;
 
     const cx = this.scale.width / 2;
@@ -174,6 +185,7 @@ export class LobbyScene extends Phaser.Scene {
     this.refreshBtn?.destroy();
     this.createBtn?.destroy();
     if (room.state.phase === "lobby") {
+      this.showRoleButtons();
       this.showReadyButton();
       this.showStartButton();
     }
@@ -194,6 +206,33 @@ export class LobbyScene extends Phaser.Scene {
     this.roomListItems = [];
     this.statusText?.setText("Joined room");
     this.statusText?.setColor(COLORS.muted);
+  }
+
+  private showRoleButtons() {
+    this.soldierBtn?.destroy();
+    this.kingBtn?.destroy();
+    this.workerBtn?.destroy();
+    const cx = this.scale.width / 2;
+    const width = 100;
+    const step = width + 8;
+
+    this.soldierBtn = new Button(this, cx - step, 150, "SOLDIER", {
+      width,
+      variant: "secondary",
+      onClick: () => this.room?.send("selectRole", { role: "soldier" }),
+    });
+
+    this.workerBtn = new Button(this, cx, 150, "WORKER", {
+      width,
+      variant: "secondary",
+      onClick: () => this.room?.send("selectRole", { role: "worker" }),
+    });
+
+    this.kingBtn = new Button(this, cx + step, 150, "KING", {
+      width,
+      variant: "secondary",
+      onClick: () => this.room?.send("selectRole", { role: "king" }),
+    });
   }
 
   private showReadyButton() {
@@ -237,7 +276,7 @@ export class LobbyScene extends Phaser.Scene {
     state.players.forEach((p) => {
       const me = p.id === this.room!.sessionId ? " (you)" : "";
       const ready = p.ready ? "[READY]" : "[...]";
-      playerList.push(`${p.team.toUpperCase()} ${ready}${me}`);
+      playerList.push(`${p.team.toUpperCase()} ${p.role.toUpperCase()} ${ready}${me}`);
     });
 
     this.statusText?.setText(
@@ -245,8 +284,15 @@ export class LobbyScene extends Phaser.Scene {
     );
     this.statusText?.setColor(COLORS.text);
 
+    const me = state.players.get(this.room.sessionId);
+
+    if (this.soldierBtn && this.kingBtn && this.workerBtn) {
+      this.soldierBtn.setColor(me?.role === "soldier" ? COLORS.primary : COLORS.secondary);
+      this.kingBtn.setColor(me?.role === "king" ? COLORS.primary : COLORS.secondary);
+      this.workerBtn.setColor(me?.role === "worker" ? COLORS.primary : COLORS.secondary);
+    }
+
     if (this.readyBtn) {
-      const me = state.players.get(this.room.sessionId);
       if (me?.ready) {
         this.readyBtn.setLabel("READY!");
         this.readyBtn.setEnabled(false);
@@ -259,6 +305,9 @@ export class LobbyScene extends Phaser.Scene {
     if (state.phase === "countdown") {
       this.countdownText?.setVisible(true);
       this.countdownText?.setText(String(state.countdown));
+      this.soldierBtn?.setVisible(false);
+      this.kingBtn?.setVisible(false);
+      this.workerBtn?.setVisible(false);
       this.readyBtn?.setVisible(false);
       this.startBtn?.setVisible(false);
     }

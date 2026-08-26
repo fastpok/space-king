@@ -81,3 +81,35 @@ export function generateTileset(scene: Phaser.Scene): string {
   tex.refresh();
   return TILESET_KEY;
 }
+
+export const RESOURCE_KEY = "resource-gem";
+
+const GEM_CORE: RGB = [255, 221, 90];
+const GEM_LIGHT: RGB = [255, 245, 180];
+const GEM_DARK: RGB = [200, 140, 30];
+
+// Small procedurally-drawn diamond, same CanvasTexture approach as the
+// tileset above -- a placeholder that can be swapped for PixelLab art later
+// without touching any calling code (texture key stays the same).
+export function generateResourceTexture(scene: Phaser.Scene): string {
+  if (scene.textures.exists(RESOURCE_KEY)) return RESOURCE_KEY;
+
+  const size = 12;
+  const tex = scene.textures.createCanvas(RESOURCE_KEY, size, size);
+  if (!tex) return RESOURCE_KEY;
+
+  const mid = (size - 1) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = Math.abs(x - mid) / mid;
+      const dy = Math.abs(y - mid) / mid;
+      const dist = dx + dy;
+      if (dist > 1) continue;
+      const c = dist < 0.35 ? GEM_LIGHT : dist < 0.75 ? GEM_CORE : GEM_DARK;
+      setPx(tex, x, y, c);
+    }
+  }
+
+  tex.refresh();
+  return RESOURCE_KEY;
+}

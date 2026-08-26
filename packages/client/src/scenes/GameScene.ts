@@ -2,25 +2,28 @@ import Phaser from "phaser";
 import { type Room } from "@colyseus/sdk";
 import {
   type GameRoomState,
-  SOLDIER_FRAME_WIDTH,
-  SOLDIER_FRAME_HEIGHT,
-  SOLDIER_HITBOX_WIDTH,
-  SOLDIER_HITBOX_HEIGHT,
-  ATTACK_RANGE,
   TICK_RATE,
   TILE_SIZE,
+  MAP_WIDTH,
+  BASE_ZONE_WIDTH,
+  ATTACK_HITBOX_REACH,
+  KING_KILLS_TO_WIN,
+  RESOURCE_WIN_SCORE,
+  FLOOR_TOP_Y,
   LEVEL_MAP,
   LEVEL_MAP_DATA,
+  ROLE_CONFIG,
+  decodeRole,
   createBody,
-  applyInput,
-  stepPhysics,
+  stepBody,
   type EntityBody,
   type MapData,
 } from "@slayer-king/shared";
 import { InputManager, type InputState } from "../input/InputManager";
-import { generateTileset, TILESET_KEY } from "../render/TilesetGenerator";
+import { generateTileset, TILESET_KEY, generateResourceTexture, RESOURCE_KEY } from "../render/TilesetGenerator";
 import { getSettings } from "../settings";
 import { ANIM_KEYS } from "../anims/characterAnims";
+import { decideAnimation } from "../anims/animationDirector";
 import { Button, Label, Panel, COLORS } from "../ui";
 
 const INTERP_DELAY = 50;
@@ -80,6 +83,9 @@ export class GameScene extends Phaser.Scene {
   private inputManager!: InputManager;
   private groundLayer?: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
   private playerDisplays = new Map<string, PlayerDisplay>();
+  private resourceDisplays = new Map<string, Phaser.GameObjects.Image>();
+  private scoreLabelBlue?: Label;
+  private scoreLabelGold?: Label;
   private gameOverOverlay?: Phaser.GameObjects.Container;
 
   private map!: MapData;
@@ -95,6 +101,9 @@ export class GameScene extends Phaser.Scene {
   init(data: { room: Room<GameRoomState> }) {
     this.room = data.room;
     this.playerDisplays.clear();
+    this.resourceDisplays.clear();
+    this.scoreLabelBlue = undefined;
+    this.scoreLabelGold = undefined;
     this.gameOverOverlay = undefined;
     this.localBody = undefined;
     this.pendingInputs = [];
@@ -108,6 +117,7 @@ export class GameScene extends Phaser.Scene {
     sky.fillRect(0, 0, this.scale.width, this.scale.height);
 
     generateTileset(this);
+    generateResourceTexture(this);
     this.map = LEVEL_MAP_DATA;
 
     const phaserGrid = LEVEL_MAP.grid.map((row) => row.map((gid) => gid - 1));
@@ -120,14 +130,19 @@ export class GameScene extends Phaser.Scene {
     this.groundLayer = tilemap.createLayer(0, TILESET_KEY);
     this.groundLayer.setDepth(-1);
 
-    // Native-scale decor, anchored to the test map's floor top and spread
-    // across the width as fractions of screen size so it scales with the map.
-    const floorTopY = (this.map.rows - 4) * TILE_SIZE;
+    // Native-scale decor, anchored to the map's floor top and spread across
+    // the width as fractions of screen size so it scales with the map.
+    const floorTopY = FLOOR_TOP_Y;
     const w = this.scale.width;
     this.add.image(w * 0.086, floorTopY + TREE_BOTTOM_PAD * DECOR_SCALE, "forest-tree-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
     this.add.image(w * 0.180, floorTopY + BUSH_BOTTOM_PAD * DECOR_SCALE, "forest-bush-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
     this.add.image(w * 0.906, floorTopY + TREE_BOTTOM_PAD * DECOR_SCALE, "forest-tree-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
     this.add.image(w * 0.820, floorTopY + BUSH_BOTTOM_PAD * DECOR_SCALE, "forest-bush-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
+
+    // Base markers -- resources delivered within BASE_ZONE_WIDTH of each team's
+    // edge score, so the marker sits at the center of that zone.
+    this.add.image(BASE_ZONE_WIDTH / 2, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0x4488ff).setDepth(-1.4);
+    this.add.image(MAP_WIDTH - BASE_ZONE_WIDTH / 2, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0xffaa00).setDepth(-1.4);
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],
@@ -136,15 +151,33 @@ export class GameScene extends Phaser.Scene {
       ["j", "о"],
     );
 
-    this.room.onStateChange(() => {
+    const hudX = this.scale.width / 2;
+    this.scoreLabelBlue = new Label(this, hudX, 6, "", "heading", "#4488ff").setOrigin(0.5, 0).setAlign("center");
+    this.scoreLabelBlue.setDepth(20);
+    this.scoreLabelGold = new Label(this, hudX, 32, "", "heading", COLORS.warning).setOrigin(0.5, 0).setAlign("center");
+    this.scoreLabelGold.setDepth(20);
+
+    const stateHandler = () => {
       this.syncPlayers();
-    });
+      this.syncResources();
+      this.updateScoreLabel();
+    };
+    this.room.onStateChange(stateHandler);
 
     this.syncPlayers();
+    this.syncResources();
+    this.updateScoreLabel();
 
     this.events.once("shutdown", () => {
+      // Restarting this scene into the same room (replaying without leaving)
+      // previously leaked every sprite/rectangle/image from the last run --
+      // they were never destroyed, just orphaned when playerDisplays/
+      // resourceDisplays got cleared in the next init(). removeAll(true)
+      // destroys everything this scene added; the state listener is removed
+      // separately since it lives on the persistent `room`, not the scene.
       this.inputManager.destroy();
-      this.groundLayer?.destroy();
+      this.room.onStateChange.remove(stateHandler);
+      this.children.removeAll(true);
     });
   }
 
@@ -167,7 +200,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (!this.localBody) {
-      this.localBody = createBody(this.room.sessionId, localPlayer.x, localPlayer.y);
+      const role = decodeRole(localPlayer.role);
+      this.localBody = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, role);
     }
 
     this.tickAccumulator += Math.min(delta, MAX_CATCHUP_MS);
@@ -175,17 +209,21 @@ export class GameScene extends Phaser.Scene {
       this.tickAccumulator -= FIXED_DT_MS;
 
       const input = this.inputManager.getState();
+      this.stepOnce(input);
 
-      if (input.attack && this.localBody) {
+      // Only fires the dash anim once applyInput actually accepted the dash
+      // (cooldown respected) -- matches what remote players see via attackSeq.
+      if (this.localBody.dashTimer > 0) {
         const display = this.playerDisplays.get(this.room.sessionId);
         if (display) {
-          display.wasAttacking = true;
           const prefix = animPrefix(display.team, display.role);
-          display.sprite.play(ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS], true);
+          const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
+          display.wasAttacking = true;
+          if (display.sprite.anims.currentAnim?.key !== attackKey) {
+            display.sprite.play(attackKey);
+          }
         }
       }
-
-      this.stepOnce(input);
 
       const pending: PendingInput = { seq: ++this.inputSeq, ...input };
       this.pendingInputs.push(pending);
@@ -252,22 +290,18 @@ export class GameScene extends Phaser.Scene {
 
       const showAttackHitboxes = getSettings().showAttackHitboxes;
       if (showAttackHitboxes && display.wasAttacking) {
+        // The dash-attack's hitbox is a blade zone below the body's feet,
+        // not the body itself -- see GameRoom.checkDashHits.
         const bodyX = sessionId === this.room.sessionId && this.localBody
           ? this.localBody.x
           : display.buffer[display.buffer.length - 1]?.x ?? 0;
         const bodyY = sessionId === this.room.sessionId && this.localBody
           ? this.localBody.y
           : display.buffer[display.buffer.length - 1]?.y ?? 0;
-        const facingRight = sessionId === this.room.sessionId && this.localBody
-          ? this.localBody.facingRight
-          : display.lastFacingRight;
+        const roleCfg = ROLE_CONFIG[decodeRole(display.role)];
 
-        const attackX = facingRight
-          ? bodyX + SOLDIER_HITBOX_WIDTH
-          : bodyX - ATTACK_RANGE;
-
-        display.attackHitbox.setPosition(attackX, bodyY);
-        display.attackHitbox.setSize(ATTACK_RANGE, SOLDIER_HITBOX_HEIGHT);
+        display.attackHitbox.setPosition(bodyX, bodyY + roleCfg.hitboxH);
+        display.attackHitbox.setSize(roleCfg.hitboxW, ATTACK_HITBOX_REACH);
         display.attackHitbox.setVisible(true);
       } else {
         display.attackHitbox.setVisible(false);
@@ -326,8 +360,9 @@ export class GameScene extends Phaser.Scene {
 
       const role = player.role;
       const prefix = animPrefix(player.team, role);
+      const roleCfg = ROLE_CONFIG[decodeRole(role)];
 
-      display.serverGhost.setSize(SOLDIER_HITBOX_WIDTH, SOLDIER_HITBOX_HEIGHT);
+      display.serverGhost.setSize(roleCfg.hitboxW, roleCfg.hitboxH);
 
       const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp / player.maxHp) : 0;
       const alive = player.alive;
@@ -342,91 +377,72 @@ export class GameScene extends Phaser.Scene {
       display.lastHitSeq = player.hitSeq;
       display.lastAttackSeq = player.attackSeq;
 
-      if (!alive) {
-        // Dead: clear any in-flight hit flash / attack state and play the death anim once
-        // (guarded by the current-anim check so it never restarts). The HP bar naturally
-        // empties as hp hits 0.
-        if (display.wasAlive) {
-          this.tweens.killTweensOf(display.sprite);
-          display.sprite.clearTint().setAlpha(1);
-          display.wasAttacking = false;
-        }
-        if (display.sprite.anims.currentAnim?.key !== deathKey) {
-          display.sprite.play(deathKey);
-        }
-        display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
-        display.hpBarFill.setVisible(true);
-        display.hpBarBg.setVisible(true);
-      } else {
-        display.hpBarFill.setFillStyle(0x44dd44);
-        display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
-        display.hpBarFill.setVisible(true);
-        display.hpBarBg.setVisible(true);
+      const decision = decideAnimation({
+        alive,
+        wasAlive: display.wasAlive,
+        isLocal,
+        wasAttacking: display.wasAttacking,
+        hitChanged,
+        attackChanged,
+        local: isLocal && this.localBody
+          ? { onGround: this.localBody.onGround, vx: this.localBody.vx, facingRight: this.localBody.facingRight }
+          : null,
+        dx: player.x - display.lastX,
+        vy: player.vy,
+        previousFacingRight: display.lastFacingRight,
+      });
+
+      if (alive) display.hpBarFill.setFillStyle(0x44dd44);
+      display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
+      display.hpBarFill.setVisible(true);
+      display.hpBarBg.setVisible(true);
+
+      if (decision.clearHitFlashOnDeath) {
+        this.tweens.killTweensOf(display.sprite);
+        display.sprite.clearTint().setAlpha(1);
+      } else if (alive) {
         display.sprite.setAlpha(1);
+      }
 
-        if (hitChanged) {
-          // Brief white flash instead of a dedicated hit animation -- doesn't block movement/attack anims.
-          this.tweens.killTweensOf(display.sprite);
-          display.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-          this.tweens.add({
-            targets: display.sprite,
-            alpha: { from: 1, to: 1 },
-            duration: 80,
-            onComplete: () => display.sprite.clearTint(),
-          });
-        }
+      if (decision.triggerHitFlash) {
+        // Brief white flash instead of a dedicated hit animation -- doesn't block movement/attack anims.
+        this.tweens.killTweensOf(display.sprite);
+        display.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+        this.tweens.add({
+          targets: display.sprite,
+          alpha: { from: 1, to: 1 },
+          duration: 80,
+          onComplete: () => display.sprite.clearTint(),
+        });
+      }
 
-        // Local attacks are triggered instantly on input (see runLocalPrediction) for responsiveness;
-        // remote players have no other signal, so they rely entirely on the server's attackSeq.
-        if (!isLocal && attackChanged) {
-          display.wasAttacking = true;
-          display.sprite.play(attackKey);
-        }
+      if (decision.facingRight !== null) {
+        display.lastFacingRight = decision.facingRight;
+        display.sprite.setFlipX(!decision.facingRight);
+      }
 
-        const dx = player.x - display.lastX;
-        const vy = player.vy;
-        const grounded = isLocal && this.localBody ? this.localBody.onGround : Math.abs(vy) < 1;
-        const facingRight = isLocal && this.localBody ? this.localBody.facingRight : dx < -0.5 ? false : dx > 0.5 ? true : display.lastFacingRight;
-        display.lastFacingRight = facingRight;
-        display.sprite.setFlipX(!facingRight);
-
-        const currentKey = display.sprite.anims.currentAnim?.key;
-
-        // Attack takes priority over walk/air -- otherwise resuming movement or leaving the
-        // ground mid-swing (attacking while moving, or jump-attacking) instantly cuts it short.
-        if (display.wasAttacking) {
-          // Normally a no-op: the attack anim was already started at the trigger tick (locally
-          // in runLocalPrediction, remotely above via attackSeq) and is still playing here. This
-          // only fires as a resync fallback (e.g. display just got created mid-swing).
-          if (currentKey !== attackKey) {
-            display.sprite.play(attackKey);
-          }
-        } else if (isLocal && this.localBody) {
-          if (this.localBody.onGround) {
-            if (Math.abs(this.localBody.vx) > 0) {
-              display.sprite.play(ANIM_KEYS[`${prefix}_walk` as keyof typeof ANIM_KEYS], true);
-            } else {
-              display.sprite.play(ANIM_KEYS[`${prefix}_idle` as keyof typeof ANIM_KEYS], true);
-            }
-          } else {
-            display.sprite.play(ANIM_KEYS[`${prefix}_air` as keyof typeof ANIM_KEYS], true);
-          }
-        } else {
-          if (Math.abs(dx) > 0.5 && Math.abs(vy) < 1) {
-            display.sprite.play(ANIM_KEYS[`${prefix}_walk` as keyof typeof ANIM_KEYS], true);
-          } else if (!grounded) {
-            display.sprite.play(ANIM_KEYS[`${prefix}_air` as keyof typeof ANIM_KEYS], true);
-          } else {
-            display.sprite.play(ANIM_KEYS[`${prefix}_idle` as keyof typeof ANIM_KEYS], true);
-          }
-        }
+      const currentKey = display.sprite.anims.currentAnim?.key;
+      switch (decision.action.kind) {
+        case "death":
+          if (currentKey !== deathKey) display.sprite.play(deathKey);
+          break;
+        case "attack":
+          // force=false is normally a no-op: the attack anim was already started at the
+          // trigger tick (locally in runLocalPrediction, remotely via attackSeq above) and
+          // is still playing here. It only fires as a resync fallback (e.g. display just
+          // got created mid-swing).
+          if (decision.action.force || currentKey !== attackKey) display.sprite.play(attackKey);
+          break;
+        case "movement":
+          display.sprite.play(ANIM_KEYS[`${prefix}_${decision.action.key}` as keyof typeof ANIM_KEYS], true);
+          break;
       }
 
       display.lastX = player.x;
       display.lastY = player.y;
       const finalKey = display.sprite.anims.currentAnim?.key;
       const isAttackActive = finalKey === attackKey && display.sprite.anims.isPlaying;
-      display.wasAttacking = display.wasAttacking && isAttackActive;
+      display.wasAttacking = decision.wasAttacking && isAttackActive;
       display.wasAlive = alive;
     });
 
@@ -457,16 +473,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private stepOnce(input: InputState) {
-    applyInput(this.localBody!, input);
-    stepPhysics(this.localBody!, this.map, TICK_RATE);
+    stepBody(this.localBody!, this.map, input, TICK_RATE);
   }
 
   private createPlayerDisplay(team: string, role: string, hitSeq: number, attackSeq: number): PlayerDisplay {
     const sKey = sheetKey(team, role);
-    const frameW = SOLDIER_FRAME_WIDTH;
-    const frameH = SOLDIER_FRAME_HEIGHT;
-    const bodyW = SOLDIER_HITBOX_WIDTH;
-    const bodyH = SOLDIER_HITBOX_HEIGHT;
+    const roleCfg = ROLE_CONFIG[decodeRole(role)];
+    const frameW = roleCfg.frameW;
+    const frameH = roleCfg.frameH;
+    const bodyW = roleCfg.hitboxW;
+    const bodyH = roleCfg.hitboxH;
     const offsetX = -(frameW - bodyW) / 2;
     const offsetY = -(frameH - bodyH);
 
@@ -494,8 +510,8 @@ export class GameScene extends Phaser.Scene {
     hitbox.setDepth(6);
     hitbox.setVisible(false);
 
-    const attackHitbox = this.add.rectangle(0, 0, ATTACK_RANGE, bodyH, 0xff6600, 0);
-    attackHitbox.setStrokeStyle(1, 0xff6600, 0.6);
+    const attackHitbox = this.add.rectangle(0, 0, bodyW, bodyH, 0x00ff00, 0);
+    attackHitbox.setStrokeStyle(1, 0x00ff00, 0.6);
     attackHitbox.setOrigin(0, 0);
     attackHitbox.setDepth(6);
     attackHitbox.setVisible(false);
@@ -524,6 +540,42 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
+  private syncResources() {
+    const state = this.room.state;
+    const activeIds = new Set<string>();
+
+    state.resources.forEach((resource, id) => {
+      activeIds.add(id);
+
+      let image = this.resourceDisplays.get(id);
+      if (!image) {
+        image = this.add.image(0, 0, RESOURCE_KEY);
+        image.setDepth(4);
+        this.resourceDisplays.set(id, image);
+      }
+
+      image.setPosition(resource.x, resource.y);
+      image.setVisible(resource.active || !!resource.carriedBy);
+    });
+
+    for (const [id, image] of this.resourceDisplays) {
+      if (!activeIds.has(id)) {
+        image.destroy();
+        this.resourceDisplays.delete(id);
+      }
+    }
+  }
+
+  private updateScoreLabel() {
+    const state = this.room.state;
+    this.scoreLabelBlue?.setText(
+      `BLUE   ${state.blueScore}/${KING_KILLS_TO_WIN} kills   ${state.blueResources}/${RESOURCE_WIN_SCORE} resources`
+    );
+    this.scoreLabelGold?.setText(
+      `GOLD   ${state.goldScore}/${KING_KILLS_TO_WIN} kills   ${state.goldResources}/${RESOURCE_WIN_SCORE} resources`
+    );
+  }
+
   private showGameOver(winner: string) {
     if (this.gameOverOverlay) return;
 
@@ -533,8 +585,12 @@ export class GameScene extends Phaser.Scene {
     const panel = new Panel(this, cx, cy, 280, 170);
     panel.setDepth(10);
 
-    const title = new Label(this, cx, cy - 40, `${winner.toUpperCase()} WINS!`, "heading", winner === "blue" ? "#4488ff" : COLORS.warning);
+    const winCondition = this.room.state.winCondition === "economic" ? "Economic Victory" : "Military Victory";
+    const title = new Label(this, cx, cy - 48, `${winner.toUpperCase()} WINS!`, "heading", winner === "blue" ? "#4488ff" : COLORS.warning);
     title.setDepth(11);
+
+    const subtitle = new Label(this, cx, cy - 20, winCondition, "body", COLORS.muted);
+    subtitle.setDepth(11);
 
     const backBtn = new Button(this, cx, cy + 40, "BACK TO LOBBY", {
       variant: "primary",

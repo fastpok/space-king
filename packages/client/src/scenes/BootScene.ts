@@ -12,6 +12,7 @@ export class BootScene extends Phaser.Scene {
     loadCharacterAssets(this);
     this.load.image("forest-tree-1", "assets/decor/forest-tree-1.png");
     this.load.image("forest-bush-1", "assets/decor/forest-bush-1.png");
+    this.load.image("base-marker", "assets/decor/base-marker.png");
   }
 
   async create() {

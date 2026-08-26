@@ -20,8 +20,8 @@ const game = new Phaser.Game({
   height: MAP_HEIGHT,
   scale: {
     // FIT: canvas scales (fractionally, if needed) to the largest size that
-    // fits the window while preserving the 960:540 aspect ratio, letterboxing
-    // only the mismatched axis. Recomputes automatically on window resize.
+    // fits the window while preserving MAP_WIDTH:MAP_HEIGHT's aspect ratio,
+    // letterboxing only the mismatched axis. Recomputes on window resize.
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
