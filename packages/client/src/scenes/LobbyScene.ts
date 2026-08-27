@@ -236,23 +236,32 @@ export class LobbyScene extends Phaser.Scene {
     this.clearRoomList();
     this.refreshBtn?.destroy();
     this.createBtn?.destroy();
-    this.lateJoin = room.state.phase !== "lobby";
-    this.showTeamButtons();
-    this.showRoleButtons();
-    if (this.lateJoin) {
-      this.showJoinButton();
-    } else {
-      this.showReadyButton();
-      this.showStartButton();
-    }
 
+    // room.state still holds schema defaults here (phase "lobby") --
+    // joinById()/create() resolve on the JOIN_ROOM message, while the
+    // ROOM_STATE snapshot with the room's real phase is a separate message
+    // decoded slightly later. Reading state.phase synchronously at this
+    // point would always misdetect a late join as a normal lobby join.
+    // Wait for the first onStateChange (fired once ROOM_STATE lands) to
+    // make that call instead.
+    let initialized = false;
     const stateHandler = () => {
+      if (!initialized) {
+        initialized = true;
+        this.lateJoin = room.state.phase !== "lobby";
+        this.showTeamButtons();
+        this.showRoleButtons();
+        if (this.lateJoin) {
+          this.showJoinButton();
+        } else {
+          this.showReadyButton();
+          this.showStartButton();
+        }
+      }
       this.refreshInRoomUI();
     };
     room.onStateChange(stateHandler);
     this.onChangeCleanup = () => room.onStateChange.remove(stateHandler);
-
-    this.refreshInRoomUI();
   }
 
   private clearRoomList() {
