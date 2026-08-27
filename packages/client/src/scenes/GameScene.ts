@@ -327,6 +327,17 @@ export class GameScene extends Phaser.Scene {
     const activeIds = new Set<string>();
 
     state.players.forEach((player, sessionId) => {
+      // Pending players (joined mid-match, still on the lobby-style team/
+      // role picker) have no server-side body yet. Rendering them anyway
+      // would either freeze them mid-"death" pose (alive is false while
+      // pending) or, once they pick a different team/role than the
+      // defaults they joined with, leave their sprite stuck on the stale
+      // spritesheet it was created with -- a display is only built once,
+      // on first sight, and never rebuilt. Skip them until they confirm,
+      // at which point their display gets created fresh against the
+      // team/role they actually locked in.
+      if (player.pending) return;
+
       activeIds.add(sessionId);
 
       let display = this.playerDisplays.get(sessionId);
