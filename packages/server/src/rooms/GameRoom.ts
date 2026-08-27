@@ -228,6 +228,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     // "confirmJoin" (see that handler). A lobby-phase joiner spawns in right
     // away, same as before.
     player.pending = this.state.phase !== "lobby";
+    // `alive` defaults true, which would make the client's own local-
+    // prediction (gated on phase "playing" + localPlayer.alive) kick in
+    // immediately -- before this player has a body/session to predict
+    // against, freezing them as the server position never advances. Keep
+    // them marked not-alive until confirmJoin actually spawns them in.
+    if (player.pending) player.alive = false;
 
     this.state.players.set(client.sessionId, player);
 
