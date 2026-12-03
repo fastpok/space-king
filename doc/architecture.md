@@ -315,6 +315,51 @@ client                                            server
 - Remote attack/hit events are counters, not transient messages, so a dropped
   patch cannot permanently desync animations.
 
+### 6.1 Colyseus 0.18 native prediction: evaluated, not adopted
+
+Colyseus 0.18 ships a prediction stack the project does not use yet:
+`defineInput()` + `setFixedTimestep()` on the server, `room.input()` +
+`Predict.get()` on the client, plus `allowRewindState()` for lag compensation
+and `room.clock` for RTT/clock sync.
+
+What it would replace:
+
+- the hand-written input queue and `lastProcessedInputSeq` acknowledgement;
+- the client's 60 Hz accumulator and `sendInput` path;
+- the per-player snapshot buffer and interpolation loop in `GameScene`;
+- the manual replay-after-snapshot reconciliation.
+
+Why it is a genuine improvement:
+
+- one maintained implementation of acking, replay and interpolation instead of
+  three custom loops;
+- clock sync and RTT come from the input channel;
+- `allowRewindState()` would enable server-side lag compensation for dash hits
+  without a second position history;
+- `Predict` keeps remote smoothing and local reconciliation behind one read
+  idiom (`predict.value(...)`).
+
+Why the project keeps its current netcode for now:
+
+- the existing system already implements prediction, reconciliation,
+  interpolation, catch-up clamping and attack/hit counters, and survives real
+  matches;
+- there are no netcode integration tests yet (`TD-5`), so a rewrite would be
+  unguarded;
+- `Predict` expects the render loop to call `predict.tick(now)` and read values
+  through `predict.value()`, which means restructuring `GameScene`'s sprite
+  bookkeeping and animation director at the same time;
+- inputs would move from ad-hoc messages to a flat input schema, and the
+  server loop from `setSimulationInterval` to `setFixedTimestep`, changing the
+  reconciliation contract in both packages at once.
+
+Decision: **keep the current netcode**. Revisit native prediction after
+`TD-5` provides a headless room/simulation harness, and preferably when
+lag-compensated dash hits or reconnection become priorities. The migration is
+then mechanical: define `MoveInput` in `shared`, swap the server loop, replace
+`GameScene`'s accumulator/interpolation with `Predict`, and delete the custom
+ack field.
+
 ## 7. Extension rules and invariants
 
 - **Never move gameplay authority to the client.** Prediction is cosmetic;

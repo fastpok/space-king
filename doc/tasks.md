@@ -109,14 +109,6 @@ kept only as a compressed "Done" record at the bottom.
   Persistent identity, stats, and recent-match results. Requires a datastore.
   _Done when:_ results survive a server restart and are visible to players.
 
-- [ ] **NET-3 · P2 — Evaluate Colyseus 0.18 prediction primitives**
-  Colyseus 0.18 adds `defineInput()`, `setFixedTimestep()`, `allowRewindState()`,
-  `room.input()`, and `Predict`. Compare them against the current hand-rolled
-  input queue/prediction and decide whether to adopt, adopt partially, or keep
-  the existing netcode.
-  _Done when:_ the decision is documented in `doc/architecture.md`, with a
-  migration item if adopting.
-
 ## Bugs and tech debt
 
 - [ ] **TD-2 · P2 — Split up `GameRoom`**
@@ -185,5 +177,8 @@ this file; full detail remains in git history.
   coordinates.
 - [x] **CI** — GitHub Actions runs install, shared build, type-check, tests and
   the full build on every push and pull request.
+- [x] **Netcode evaluation** — Colyseus 0.18 native prediction reviewed against
+  the hand-rolled loop; kept the existing netcode, migration path documented in
+  `architecture.md`.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.
