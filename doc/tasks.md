@@ -119,15 +119,6 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Bugs and tech debt
 
-- [ ] **BUG-2 · P2 — Rules screen describes King as "tough"**
-  Everyone is a one-hit kill; the text is misleading.
-  _Done when:_ wording matches actual 1 HP behavior.
-
-- [ ] **BUG-3 · P2 — HP bars at 1 HP**
-  Every player has a full bar until they die, so the bar mostly adds noise.
-  Either remove it, repurpose it (e.g. carry/respawn state), or redesign health.
-  _Done when:_ the UI element has a clear purpose or is gone.
-
 - [ ] **TD-2 · P2 — Split up `GameRoom`**
   Extract combat, resources, and match phase handling into focused modules so
   the room class is lifecycle + orchestration only.
@@ -196,5 +187,7 @@ this file; full detail remains in git history.
   suites.
 - [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
+- [x] **Bug fixes** — the rules screen no longer calls the King "tough", and the
+  meaningless 1 HP bar overlay was removed.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.

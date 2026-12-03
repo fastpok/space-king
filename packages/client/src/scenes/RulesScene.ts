@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     heading: "ROLES",
     lines: [
-      "KING - flies & attacks, slow but tough. Enemies must kill your King",
+      "KING - flies & attacks. Enemies must kill your King",
       `${KING_KILLS_TO_WIN} times to win.`,
       "SOLDIER - flies & attacks, the balanced fighter.",
       "WORKER - ground-only, unarmed, gathers resources for your base.",

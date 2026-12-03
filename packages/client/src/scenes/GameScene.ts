@@ -30,8 +30,6 @@ const INTERP_DELAY = 50;
 const MAX_BUFFER = 120;
 const FIXED_DT_MS = TICK_RATE * 1000;
 const MAX_CATCHUP_MS = 250;
-const HP_BAR_WIDTH = 32;
-const HP_BAR_HEIGHT = 5;
 const DECOR_SCALE = 2;
 const TREE_BOTTOM_PAD = 7;
 const BUSH_BOTTOM_PAD = 1;
@@ -56,8 +54,6 @@ interface PendingInput extends InputState {
 
 interface PlayerDisplay {
   sprite: Phaser.GameObjects.Sprite;
-  hpBarBg: Phaser.GameObjects.Rectangle;
-  hpBarFill: Phaser.GameObjects.Rectangle;
   serverGhost: Phaser.GameObjects.Rectangle;
   hitbox: Phaser.GameObjects.Rectangle;
   attackHitbox: Phaser.GameObjects.Rectangle;
@@ -265,15 +261,6 @@ export class GameScene extends Phaser.Scene {
         }
       }
 
-      const leftX = display.sprite.x + display.frameW / 2 - HP_BAR_WIDTH / 2;
-      const barY = display.sprite.y - HP_BAR_HEIGHT - 2;
-
-      display.hpBarBg.x = leftX;
-      display.hpBarBg.y = barY;
-
-      display.hpBarFill.x = leftX;
-      display.hpBarFill.y = barY;
-
       const showHitboxes = getSettings().showHitboxes;
       if (showHitboxes) {
         display.hitbox.setVisible(true);
@@ -376,7 +363,6 @@ export class GameScene extends Phaser.Scene {
 
       display.serverGhost.setSize(roleCfg.hitboxW, roleCfg.hitboxH);
 
-      const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp / player.maxHp) : 0;
       const alive = player.alive;
 
       const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
@@ -403,11 +389,6 @@ export class GameScene extends Phaser.Scene {
         vy: player.vy,
         previousFacingRight: display.lastFacingRight,
       });
-
-      if (alive) display.hpBarFill.setFillStyle(0x44dd44);
-      display.hpBarFill.width = HP_BAR_WIDTH * hpRatio;
-      display.hpBarFill.setVisible(true);
-      display.hpBarBg.setVisible(true);
 
       if (decision.clearHitFlashOnDeath) {
         this.tweens.killTweensOf(display.sprite);
@@ -461,8 +442,6 @@ export class GameScene extends Phaser.Scene {
     for (const [sessionId, display] of this.playerDisplays) {
       if (!activeIds.has(sessionId)) {
         display.sprite.destroy();
-        display.hpBarBg.destroy();
-        display.hpBarFill.destroy();
         display.serverGhost.destroy();
         display.attackHitbox.destroy();
         this.playerDisplays.delete(sessionId);
@@ -502,14 +481,6 @@ export class GameScene extends Phaser.Scene {
     sprite.setDepth(1);
     sprite.setOrigin(0, 0);
 
-    const hpBarBg = this.add.rectangle(0, 0, HP_BAR_WIDTH, HP_BAR_HEIGHT, 0x000000, 0.6);
-    hpBarBg.setOrigin(0, 0);
-    hpBarBg.setDepth(2);
-
-    const hpBarFill = this.add.rectangle(0, 0, HP_BAR_WIDTH, HP_BAR_HEIGHT, 0x44dd44, 1);
-    hpBarFill.setOrigin(0, 0);
-    hpBarFill.setDepth(3);
-
     const serverGhost = this.add.rectangle(0, 0, bodyW, bodyH, 0xff0000, 0);
     serverGhost.setStrokeStyle(2, 0xff0000, 0.6);
     serverGhost.setOrigin(0, 0);
@@ -530,8 +501,6 @@ export class GameScene extends Phaser.Scene {
 
     return {
       sprite,
-      hpBarBg,
-      hpBarFill,
       serverGhost,
       hitbox,
       attackHitbox,
