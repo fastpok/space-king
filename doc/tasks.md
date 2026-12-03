@@ -64,7 +64,7 @@ kept only as a compressed "Done" record at the bottom.
   while every current role has 1 HP. Align defaults with the actual design.
   _Done when:_ a fresh schema cannot report a value the game rules never use.
 
-- [ ] **TD-1 · P1 — Update the stale Testing section in `AGENTS.md`**
+- [x] **TD-1 · P1 — Update the stale Testing section in `AGENTS.md`**
   It still claims there is no test framework. Document Vitest, `pnpm test`, the
   existing suites, and what is not covered.
   _Done when:_ `AGENTS.md` matches the repository.

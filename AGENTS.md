@@ -4,17 +4,16 @@
 - Use `pnpm` via corepack. Do not use `npm` or `yarn`.
 
 ## Running the Project
-- **Do not run servers or processes in the background** without user confirmation.
-- **Do not use `pkill`, `killall`, or SIGTERM** on project processes.
-- `pnpm run build:shared` is required before any dev or build command that imports from `@space-king/shared`. Both server and client depend on it as `workspace:*`.
+- `pnpm run build:shared` is required before dev, build, or type-check commands that import from `@space-king/shared`. Both server and client depend on it as `workspace:*` (tests import source directly and do not need it).
 - All builds must pass TypeScript checks. TypeScript 7 with `strict: true`, `experimentalDecorators` required for Colyseus `@type` decorators.
 
 ## Key Commands
 ```bash
 pnpm install              # install dependencies
-pnpm run build:shared     # build shared types (must run first)
+pnpm run build:shared     # build shared types (first for dev/build/type-check)
 pnpm run build            # build all packages (shared → server → client)
 pnpm run type-check       # type-check all packages via `-r` (recursive)
+pnpm test                 # run Vitest unit tests (no shared build needed)
 pnpm run dev:server       # start Colyseus server with tsx watch
 pnpm run dev:client       # start Vite dev server on port 3000
 pnpm run dev              # start both concurrently (requires build:shared)
@@ -32,21 +31,30 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - `pnpm-workspace.yaml` enables `allowBuilds` for `esbuild` and `msgpackr-extract` (native binaries needed by Vite/Colyseus).
 
 ## Testing
-- No test framework is configured yet. There are no unit, integration, or e2e tests.
+- Unit tests use **Vitest** (`pnpm test` from the repo root); suites live next to
+  source as `*.test.ts` under `packages/*/src/`.
+  - `packages/shared/src/physics.test.ts` — gravity, flight, jump, dash, collision
+  - `packages/shared/src/roles.test.ts` — role decoding and capability flags
+  - `packages/client/src/anims/animationDirector.test.ts` — animation priority/facing/hit flash
+- Type-check with `pnpm run type-check`; full build with `pnpm run build`.
+- There are no `GameRoom` integration tests and no E2E tests yet — see
+  `doc/tasks.md` (`TD-5`, `TD-6`).
 - Manual browser testing at `http://localhost:3000` for Phaser rendering.
-- To test game logic server-side, write a throwaway Node.js script that imports `@space-king/shared` (first run `pnpm run build:shared`).
-- **Playwright MCP** is configured in `opencode.json`. Use it for browser-based testing:
+- To test game logic server-side, write a throwaway Node.js script that imports `@space-king/shared` (first run `pnpm run build:shared`), or add a Vitest suite.
+- **Playwright MCP** is configured locally via the gitignored `opencode.json`. Use it for browser-based testing when available:
   - Server: `pnpm run dev:server &>/tmp/server.log &`
   - Client: `pnpm run dev:client &>/tmp/client.log &`
   - Or both: `pnpm run dev &>/tmp/space-dev.log &`
 - **Screenshots** from Playwright go to `screenshots/dev/`.
 
+## Documentation
+- `doc/current-state.md` — what the game does today, system by system.
+- `doc/architecture.md` — packages, data flow, server/client loops, invariants.
+- `doc/tasks.md` — backlog, bugs, tech debt; update it when finishing work.
+- `doc/deploy.md`, `doc/commands.md` — deployment and command references.
+
 ## ESM Imports (Server & Shared)
 - Node.js ESM requires `.js` extensions in relative imports. Always use `./foo.js` — never `./foo`.
-- TypeScript understands `./foo.js` pointing to `./foo.ts` during compilation; the output matchs.
+- TypeScript understands `./foo.js` pointing to `./foo.ts` during compilation; the output matches.
 - This applies to **server** (`packages/server/`) and **shared** (`packages/shared/`). Client is bundled by Vite — extensions optional there.
 
-## Git
-- Write commits in English.
-- Keep commits focused and small.
-- **Never commit or push without explicit user confirmation.** Ask the user before each commit/push.
