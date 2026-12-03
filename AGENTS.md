@@ -20,9 +20,9 @@ pnpm run dev              # start both concurrently (requires build:shared)
 ```
 
 ## Stack
-- **Client**: TypeScript + Phaser 4 + Vite 8 + Colyseus SDK (`@colyseus/sdk` ^0.17.x) — entry `packages/client/index.html` → `src/main.ts`
-- **Server**: TypeScript + Colyseus 0.17 (`@colyseus/core` ^0.17.x, `@colyseus/ws-transport`) + Express — entry `packages/server/src/index.ts`, run with `tsx watch`
-- **Shared**: TypeScript types + Colyseus Schema (`@colyseus/schema` v4). Export barrel at `src/index.ts`.
+- **Client**: TypeScript + Phaser 4.2 + Vite 8 + Colyseus SDK (`@colyseus/sdk` ^0.18.x) — entry `packages/client/index.html` → `src/main.ts`
+- **Server**: TypeScript + Colyseus 0.18 (`@colyseus/core` ^0.18.x, `@colyseus/ws-transport`) + Express — entry `packages/server/src/index.ts`, run with `tsx watch`
+- **Shared**: TypeScript types + Colyseus Schema (`@colyseus/schema` v5). Export barrel at `src/index.ts`.
 - Workspace root has `concurrently` for running `dev:server` + `dev:client` together.
 - `colyseus.js` (0.16.x) is deprecated/archived. Client uses `@colyseus/sdk`. Import: `import { Client } from "@colyseus/sdk"`.
 
@@ -52,6 +52,13 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - `doc/architecture.md` — packages, data flow, server/client loops, invariants.
 - `doc/tasks.md` — backlog, bugs, tech debt; update it when finishing work.
 - `doc/deploy.md`, `doc/commands.md` — deployment and command references.
+
+## Skills
+- `.claude/skills/space-king` — project-specific rules and change map.
+- Official Phaser 4 skills (`.claude/skills/*`) describe Phaser **4.3**; the project is on **4.2.1**. Check that an API exists before using 4.3-only features (SDF shapes, some filter/audio additions).
+- `colyseus` — official Colyseus 0.18 / Schema 5 skill; use it before changing rooms, schema, or SDK calls.
+- `pixel-art-sprites` — palette, silhouette, sprite-sheet, and animation review guidance.
+- `skills-lock.json` tracks installed skill sources; refresh with `npx skills update`.
 
 ## ESM Imports (Server & Shared)
 - Node.js ESM requires `.js` extensions in relative imports. Always use `./foo.js` — never `./foo`.

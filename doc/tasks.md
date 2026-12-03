@@ -109,6 +109,14 @@ kept only as a compressed "Done" record at the bottom.
   Persistent identity, stats, and recent-match results. Requires a datastore.
   _Done when:_ results survive a server restart and are visible to players.
 
+- [ ] **NET-3 · P2 — Evaluate Colyseus 0.18 prediction primitives**
+  Colyseus 0.18 adds `defineInput()`, `setFixedTimestep()`, `allowRewindState()`,
+  `room.input()`, and `Predict`. Compare them against the current hand-rolled
+  input queue/prediction and decide whether to adopt, adopt partially, or keep
+  the existing netcode.
+  _Done when:_ the decision is documented in `doc/architecture.md`, with a
+  migration item if adopting.
+
 ## Bugs and tech debt
 
 - [ ] **BUG-2 · P2 — Rules screen describes King as "tough"**
@@ -159,7 +167,7 @@ Compressed history. The previous stage-by-stage roadmap was removed in favor of
 this file; full detail remains in git history.
 
 - [x] **Foundation** — pnpm workspace, strict TypeScript, shared/server/client
-  packages, Vite + Phaser 4 + Colyseus 0.17, README.
+  packages, Vite + Phaser 4 + Colyseus (now 0.18), README.
 - [x] **Physics and multiplayer** — gravity, AABB tile collision, server
   authority, client snapshots, multi-layout keyboard support.
 - [x] **Netcode** — shared deterministic physics, client prediction, server
@@ -186,5 +194,7 @@ this file; full detail remains in git history.
   TLS, docker compose, LAN access, production URL detection.
 - [x] **Testing** — Vitest setup plus physics, roles, and animation-director
   suites.
+- [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
+  Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.

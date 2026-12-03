@@ -26,6 +26,12 @@ pnpm run type-check
 pnpm test
 ```
 
+## Skills
+```bash
+npx skills list       # installed project skills
+npx skills update     # refresh from skills-lock.json sources
+```
+
 ## Build shared (required before server/client build or dev)
 ```bash
 pnpm run build:shared
