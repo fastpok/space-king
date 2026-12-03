@@ -21,6 +21,11 @@ pnpm run dev &
 pnpm run type-check
 ```
 
+## Run unit tests
+```bash
+pnpm test
+```
+
 ## Build shared (required before server/client build or dev)
 ```bash
 pnpm run build:shared
