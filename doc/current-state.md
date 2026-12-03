@@ -125,18 +125,20 @@ giving the economic objective a visible destination.
 
 - **Authoritative server**: all simulation, combat, scoring, and win checks
   run on the server.
-- **Client-side prediction**: the local player is simulated immediately at a
-  fixed 60 Hz using the same shared physics as the server.
-- **Reconciliation**: on each server snapshot the client snaps the local body
-  to the server position and replays unacknowledged inputs.
-- **Entity interpolation**: remote players are rendered ~50 ms in the past,
-  interpolated between buffered snapshots.
-- **Input queue**: each input carries an incrementing sequence number. The
-  server consumes at most one queued input per tick and reports
-  `lastProcessedInputSeq`; if the queue underruns it reuses the last input.
+- **Native prediction**: Colyseus 0.18 `Predict` simulates the local player
+  immediately at the server-advertised 60 Hz with the shared `stepBody`.
+- **Reconciliation**: on every ack the reconciler copies the server's physics
+  fields into the local body, then replays the inputs the server has not
+  processed yet.
+- **Entity interpolation**: remote players are rendered ~50 ms in the past
+  through `Predict`'s lerp mode.
+- **Input channel**: `MoveInput` (left/right/jump/attack) is a flat schema
+  buffered by `defineInput`; the ack rides the input channel, so there is no
+  sequence field in the room state. Empty ticks synthesize an all-false input
+  rather than repeating the previous one.
 - **Snapshots**: Colyseus publishes state patches at 20 Hz (every 50 ms).
-- **Catch-up clamp**: both sides cap a single frame's accumulated time at
-  250 ms to avoid a spiral of death after tab stalls.
+- **Catch-up guard**: the `Predict` accumulator caps how many fixed steps one
+  render frame may emit, avoiding a spiral of death after tab stalls.
 - **Animations**: remote attacks are signalled by an `attackSeq` counter, hits
   by `hitSeq`; local attacks are triggered instantly for responsiveness.
 

@@ -121,6 +121,9 @@ kept only as a compressed "Done" record at the bottom.
   Add tests for phase transitions, ready/start, role limits, dash hits, King
   kills, resource pickup/delivery, victory, and reset. Consider a headless
   room harness.
+  _Progress:_ combat, resources, victory and phase-timer rules now have unit
+  tests; the remaining gap is a headless `GameRoom` harness for lifecycle,
+  ready/start, pickup/delivery and reset.
   _Done when:_ `GameRoom`'s core rules are covered without a browser.
 
 - [ ] **TD-7 · P2 — Document the asset regeneration pipeline**
@@ -138,8 +141,9 @@ this file; full detail remains in git history.
   packages, Vite + Phaser 4 + Colyseus (now 0.18), README.
 - [x] **Physics and multiplayer** — gravity, AABB tile collision, server
   authority, client snapshots, multi-layout keyboard support.
-- [x] **Netcode** — shared deterministic physics, client prediction, server
-  reconciliation, remote interpolation, fixed timestep, input sequence queue.
+- [x] **Netcode** — shared deterministic physics, Colyseus 0.18 native input
+  buffering (`defineInput`), fixed timestep, `Predict` reconciliation and
+  remote lerp interpolation.
 - [x] **Menu, lobby, match flow** — room list/create/join, team and role
   selection, ready flag, countdown, game over, auto-reset to lobby.
 - [x] **Roles and combat redesign** — King/Soldier/Worker, universal jetpack
@@ -160,8 +164,8 @@ this file; full detail remains in git history.
   components, restyled menu/lobby/settings/rules, FPS overlay, debug toggles.
 - [x] **Deployment** — multi-stage Dockerfile, nginx static + proxy, host nginx
   TLS, docker compose, LAN access, production URL detection.
-- [x] **Testing** — Vitest setup plus physics, roles, and animation-director
-  suites.
+- [x] **Testing** — Vitest setup with physics, roles, animation-director, map,
+  combat, resources, victory and phase-timer suites (60 tests).
 - [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
 - [x] **Bug fixes** — the rules screen no longer calls the King "tough", and the
@@ -173,8 +177,8 @@ this file; full detail remains in git history.
   timers extracted to `rooms/match/*` with narrow interfaces.
 - [x] **CI** — GitHub Actions runs install, shared build, type-check, tests and
   the full build on every push and pull request.
-- [x] **Netcode evaluation** — Colyseus 0.18 native prediction reviewed against
-  the hand-rolled loop; kept the existing netcode, migration path documented in
-  `architecture.md`.
+- [x] **Native prediction** — migrated to Colyseus 0.18 `defineInput` +
+  `setFixedTimestep` on the server and `Predict` reconciler/lerp on the client;
+  the custom input queue, ack field and snapshot buffers are gone.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.

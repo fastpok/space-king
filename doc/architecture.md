@@ -109,8 +109,10 @@ place that validates/falls back to `"soldier"`; callers must not reimplement a
 
 Colyseus schemas define the synchronized room state:
 
-- `PlayerSchema` — id, team, role, position, hp/maxHp, alive, ready, `vy`,
-  `lastProcessedInputSeq`, `hitSeq`, `attackSeq`, `carrying`, `pending`.
+- `PlayerSchema` — id, team, role, position/velocity, hitbox, hp/maxHp,
+  alive, ready, dash/attack timers, facing, spawn point, `hitSeq`, `attackSeq`,
+  `carrying`, `pending`.
+- `MoveInput` — flat input schema (left/right/jump/attack) for `defineInput`.
 - `ResourceSchema` — id, position, active, `carriedBy`.
 - `GameRoomState` — players/resources maps, per-team kill and resource scores,
   phase, countdown, winner, winCondition.
@@ -196,16 +198,18 @@ have a `PlayerSchema` but no session.
 
 **Per-tick gameplay** (`updateGameplay`)
 
-1. Skip bodies waiting to respawn; decrement their timer.
-2. Dequeue one input (or reuse `lastInput` if the queue is empty); store it.
+1. Skip bodies waiting to respawn; decrement their timer (the schema is still
+   updated so clients can show the death state).
+2. Consume one buffered input with `this.inputs.get(sessionId).next()`; an
+   empty tick synthesizes all-false input via `defineInput({ idle: true })`.
 3. `stepBody(...)`.
 4. On dash start: clear the dash hit set and bump `attackSeq`.
 5. While dashing: `checkDashHits` against the blade zone below the feet,
    excluding self, dead players, same team, and targets already hit this dash.
    A lethal hit sets the respawn timer; a King kill increments the attacker's
    team score and calls `checkVictory`.
-6. Copy body state into the networked player, including
-   `lastProcessedInputSeq` for reconciliation.
+6. Mirror the complete body state into the networked player through
+   `syncPlayerBody`; the client's reconciler adopts those fields on each ack.
 7. `updateResources()` — carried resources follow their carrier, delivery is an
    AABB overlap with the base footprint, pickup is a radius check limited to
    `canCarry` roles.
@@ -249,15 +253,16 @@ is recomputed from label heights each refresh.
 The largest client file; responsibilities:
 
 - Build the procedural tileset + Phaser tilemap, sky, decor, base markers.
-- Create one `PlayerDisplay` per visible player: sprite, HP bar, server ghost,
-  body hitbox, attack hitbox, position snapshot buffer, animation bookkeeping.
-- **Local prediction** — on a fixed 60 Hz accumulator, sample input, step the
-  local body with shared physics, send the input with a sequence number, and
-  trigger the attack animation when a dash actually starts.
-- **Reconciliation** — on each snapshot, snap the local body to server
-  position/`vy`, drop acknowledged inputs, and replay the rest.
-- **Interpolation** — remote players render `INTERP_DELAY` (50 ms) in the past
-  by interpolating buffered snapshots.
+- Create one `PlayerDisplay` per visible player: sprite, server ghost,
+  body hitbox, attack hitbox, animation bookkeeping.
+- **Local prediction** — `Predict.SimReconciler` over the local `EntityBody`;
+  `predict.tick()` paces one `room.input()` send per 60 Hz step, and the
+  reconciler replays unacked inputs after adopting each server ack.
+- **Reconciliation** — handled by the reconciler: `adopt` copies the schema's
+  physics fields, then the still-unacked inputs are replayed with the same
+  shared `stepBody`.
+- **Interpolation** — remote players render through `predict.value(player, "x" | "y")`
+  with a 50 ms lerp delay.
 - **Animation** — delegate the decision to the pure `decideAnimation()` in
   `animationDirector.ts`, then apply `play`/`flipX`/hit-flash/death.
 - **Resources** — draw active resources; while carried, position the gem from
@@ -297,68 +302,59 @@ assembled from these rather than ad-hoc text objects.
 ## 6. Network contract
 
 ```
-client                                            server
-  │ input {seq, left, right, jump, attack} ───────▶│ validate + queue
-  │                                                │ one per tick → stepBody
-  │◀──── state patch @20 Hz (positions, scores,   │ lastProcessedInputSeq = seq
+client                                              server
+  │ input {left,right,jump,attack} ────────────────▶│ defineInput buffer
+  │                                                │ one per 60 Hz step → stepBody
+  │◀──── state patch @20 Hz (positions, scores,   │ ack rides the input channel
   │      hitSeq, attackSeq, phase, …)              │
   │                                                │
-  │ snap local body to server x/y/vy               │
-  │ drop inputs with seq <= lastProcessedInputSeq  │
-  │ replay remaining pending inputs                │
+  │ Predict.SimReconciler: adopt server body       │
+  │ fields, replay still-unacked inputs            │
+  │ Predict lerp: remote players 50 ms behind      │
 ```
 
-- Fixed timestep: 1/60 s on both sides.
+- Fixed timestep: 1/60 s on both sides (`setFixedTimestep` / `predict.tick`).
 - Snapshot/patch rate: 20 Hz (`SNAPSHOT_RATE = 50` ms).
-- Interpolation delay: 50 ms.
-- Catch-up clamp: 250 ms per frame.
+- Interpolation delay: 50 ms (`INTERP_DELAY`).
 - Remote attack/hit events are counters, not transient messages, so a dropped
   patch cannot permanently desync animations.
 
-### 6.1 Colyseus 0.18 native prediction: evaluated, not adopted
+### 6.1 Native prediction
 
-Colyseus 0.18 ships a prediction stack the project does not use yet:
-`defineInput()` + `setFixedTimestep()` on the server, `room.input()` +
-`Predict.get()` on the client, plus `allowRewindState()` for lag compensation
-and `room.clock` for RTT/clock sync.
+The project uses Colyseus 0.18's built-in prediction stack rather than the
+previous hand-rolled queue/ack/replay loop.
 
-What it would replace:
+Server (`GameRoom`):
 
-- the hand-written input queue and `lastProcessedInputSeq` acknowledgement;
-- the client's 60 Hz accumulator and `sendInput` path;
-- the per-player snapshot buffer and interpolation loop in `GameScene`;
-- the manual replay-after-snapshot reconciliation.
+- `MoveInput` is a flat schema (`left`, `right`, `jump`, `attack`), defined in
+  `shared/src/schema.ts`.
+- `inputs = this.defineInput(MoveInput, { bufferMaxSize: 64, idle: true })`
+  buffers one decoded frame per client. `idle: true` is deliberate: an empty
+  tick applies an all-false input instead of replaying the previous one, so the
+  server never simulates movement the client did not predict.
+- `setFixedTimestep(..., 60)` replaces the manual accumulator. The framework
+  advertises the rate to clients, so both sides integrate the same `ctx.dt`.
+- The ack is owned by the input handle and travels on the input channel; there
+  is no `lastProcessedInputSeq` field in the schema anymore.
 
-Why it is a genuine improvement:
+Client (`GameScene`):
 
-- one maintained implementation of acking, replay and interpolation instead of
-  three custom loops;
-- clock sync and RTT come from the input channel;
-- `allowRewindState()` would enable server-side lag compensation for dash hits
-  without a second position history;
-- `Predict` keeps remote smoothing and local reconciliation behind one read
-  idiom (`predict.value(...)`).
+- `Predict.get(room, { mode: "lerp", delay: 50 })` with
+  `attachAll("players", { fields: ["x", "y"] })` smooths remote players.
+- `room.input({ type: MoveInput, mode: "reliable" })` stages and sends one
+  frame per fixed step returned by `predict.tick(now)`.
+- The local player is a `sim` reconciler over an opaque `EntityBody` world:
+  `step` calls the shared `stepBody`, `adopt` copies the schema's physics
+  fields on every ack, and `pose` exposes `x`/`y` for smoothing. The render
+  loop draws the local sprite from the controller's predicted body and remote
+  sprites through `predict.value(player, "x" | "y")`.
+- `PlayerSchema` mirrors the full physics state (`vx`, `onGround`, `dashTimer`,
+  `attackCooldown`, `facingRight`, `respawnTimer`, hitbox dimensions, spawn
+  points), not just position. `GameRoom.syncPlayerBody` is the single writer.
 
-Why the project keeps its current netcode for now:
-
-- the existing system already implements prediction, reconciliation,
-  interpolation, catch-up clamping and attack/hit counters, and survives real
-  matches;
-- there are no netcode integration tests yet (`TD-5`), so a rewrite would be
-  unguarded;
-- `Predict` expects the render loop to call `predict.tick(now)` and read values
-  through `predict.value()`, which means restructuring `GameScene`'s sprite
-  bookkeeping and animation director at the same time;
-- inputs would move from ad-hoc messages to a flat input schema, and the
-  server loop from `setSimulationInterval` to `setFixedTimestep`, changing the
-  reconciliation contract in both packages at once.
-
-Decision: **keep the current netcode**. Revisit native prediction after
-`TD-5` provides a headless room/simulation harness, and preferably when
-lag-compensated dash hits or reconnection become priorities. The migration is
-then mechanical: define `MoveInput` in `shared`, swap the server loop, replace
-`GameScene`'s accumulator/interpolation with `Predict`, and delete the custom
-ack field.
+Not adopted yet: `allowRewindState()` and server-side lag compensation for dash
+hits. The dash hitbox is generous enough that the current authoritative check
+feels fair; rewind is the next step if players report "I clearly hit them".
 
 ## 7. Extension rules and invariants
 
