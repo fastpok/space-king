@@ -2,11 +2,6 @@
   "name": "space-king",
   "version": "0.1.0",
   "private": true,
-  "workspaces": [
-    "packages/shared",
-    "packages/server",
-    "packages/client"
-  ],
   "scripts": {
     "dev:server": "pnpm run -C packages/server dev",
     "dev:client": "pnpm run -C packages/client dev",
@@ -19,8 +14,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.1.0",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }
