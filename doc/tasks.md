@@ -137,10 +137,6 @@ kept only as a compressed "Done" record at the bottom.
   room harness.
   _Done when:_ `GameRoom`'s core rules are covered without a browser.
 
-- [ ] **TD-6 · P2 — CI pipeline**
-  Run install, `type-check`, `test`, and `build` on every push/PR.
-  _Done when:_ a red build blocks merging.
-
 - [ ] **TD-7 · P2 — Document the asset regeneration pipeline**
   `scripts/build-spritesheets.sh` and `build-logo.sh` exist but the workflow
   (PixelLab source IDs, ImageMagick requirements, frame sizing) is not
@@ -187,5 +183,7 @@ this file; full detail remains in git history.
 - [x] **Map data** — team spawns, base marker positions and resource spawn
   points moved into `shared/src/map.ts`; server and client read the same
   coordinates.
+- [x] **CI** — GitHub Actions runs install, shared build, type-check, tests and
+  the full build on every push and pull request.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.

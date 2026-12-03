@@ -2,6 +2,7 @@
   "name": "space-king",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "dev:server": "pnpm run -C packages/server dev",
     "dev:client": "pnpm run -C packages/client dev",
