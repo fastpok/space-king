@@ -116,6 +116,14 @@ describe("dash attack", () => {
     expect(worker.dashTimer).toBe(0);
   });
 
+  it("does not start a dive or burn cooldown while grounded", () => {
+    const body = createBody("a", 100, 100, "soldier");
+    body.onGround = true;
+    applyInput(body, { ...NO_INPUT, attack: true });
+    expect(body.dashTimer).toBe(0);
+    expect(body.attackCooldown).toBe(0);
+  });
+
   it("clears the dash on landing instead of re-pinning into the floor", () => {
     const startY = TILE_SIZE * 5 - ROLE_CONFIG.soldier.hitboxH - 1;
     const body = createBody("a", 100, startY, "soldier");

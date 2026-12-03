@@ -84,7 +84,7 @@ export function applyInput(body: EntityBody, input: PhysicsInput): void {
     body.vy = cfg.jumpVelocity;
   }
 
-  if (cfg.canAttack && input.attack && body.dashTimer <= 0 && body.attackCooldown <= 0) {
+  if (cfg.canAttack && input.attack && !body.onGround && body.dashTimer <= 0 && body.attackCooldown <= 0) {
     body.dashTimer = DASH_DURATION_MS;
     body.attackCooldown = ATTACK_COOLDOWN;
   }

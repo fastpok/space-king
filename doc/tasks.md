@@ -111,13 +111,6 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Bugs and tech debt
 
-- [ ] **BUG-4 · P2 — Ground attack consumes cooldown without dashing**
-  Pressing attack while standing on the floor sets `attackCooldown` but the same
-  physics step clears `dashTimer` on ground contact, so no dive, no `attackSeq`,
-  and no animation plays. Either allow a ground-start dive or skip the attack
-  (and the cooldown) while grounded.
-  _Done when:_ pressing attack on the floor has a visible, intentional result.
-
 - [ ] **TD-3 · P2 — Refactor `LobbyScene` layout**
   The scene is ~500 lines with manual vertical layout math. Extract a roster
   column component and a small layout helper.
@@ -175,8 +168,9 @@ this file; full detail remains in git history.
   combat, resources, victory and phase-timer suites (60 tests).
 - [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
-- [x] **Bug fixes** — the rules screen no longer calls the King "tough", and the
-  meaningless 1 HP bar overlay was removed.
+- [x] **Bug fixes** — the rules screen no longer calls the King "tough", the
+  meaningless 1 HP bar overlay was removed, and attack no longer burns its
+  cooldown when pressed on the ground.
 - [x] **Map data** — team spawns, base marker positions and resource spawn
   points moved into `shared/src/map.ts`; server and client read the same
   coordinates.
