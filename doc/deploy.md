@@ -1,4 +1,4 @@
-# Slayer King — Deployment Guide
+# Space King — Deployment Guide
 
 ## Architecture
 
@@ -78,8 +78,8 @@ Multi-stage build:
 ### First time
 
 ```bash
-git clone <repo-url> ~/slayer-king
-cd ~/slayer-king
+git clone <repo-url> ~/space-king
+cd ~/space-king
 
 # Get SSL cert
 sudo certbot --nginx -d <your-domain>
@@ -91,6 +91,26 @@ docker compose up -d --build
 ### Update
 
 ```bash
-cd ~/slayer-king
+cd ~/space-king
 git pull && docker compose up -d --build
 ```
+
+## Local network (dev container on Unraid)
+
+When the repo lives inside an Unraid Docker container (e.g. `linuxserver/openssh-server`), publish two ports on that container and keep the host/container numbers identical:
+
+| Purpose | Host port | Container port | Protocol |
+|---------|-----------|----------------|----------|
+| Vite dev client | 3000 | 3000 | TCP |
+| Colyseus game server | 2567 | 2567 | TCP |
+
+Then run `pnpm run build:shared && pnpm run dev` and open `http://<UNRAID_IP>:3000` from another machine. The dev client dials `ws://<hostname>:2567` directly, so port 2567 must be reachable too; Vite's `/rooms` proxy is not enough for the WebSocket. Vite is configured with `host: true`, and Colyseus binds `0.0.0.0` by default.
+
+Without touching the Unraid template, an SSH tunnel works as well:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 -L 2567:127.0.0.1:2567 <user>@<UNRAID_IP>
+# then open http://localhost:3000
+```
+
+For a production-like single-port setup, build the `docker-compose.yml` stack with Unraid's Compose Manager on the host and publish only `8080` (nginx serves the client and proxies WebSockets to the server).
