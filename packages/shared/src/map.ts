@@ -1,4 +1,4 @@
-import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE } from "./constants.js";
+import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, BASE_ZONE_WIDTH } from "./constants.js";
 
 const COLS = Math.floor(MAP_WIDTH / TILE_SIZE);
 // Both MAP_WIDTH and MAP_HEIGHT divide evenly by TILE_SIZE (1280/16=80,
@@ -90,3 +90,46 @@ export const LEVEL_MAP_DATA: MapData = createMapData(LEVEL_MAP);
 // markers sit here and delivery requires actually touching them (see
 // BASE_ZONE_HEIGHT in constants.ts and GameRoom.updateResources).
 export const FLOOR_TOP_Y = (ROWS - 4) * TILE_SIZE;
+
+export type TeamKey = "blue" | "gold";
+
+export interface TeamBase {
+  /** Center of the base delivery marker on the x axis. */
+  markerX: number;
+  /** Player spawn point for this team. */
+  spawnX: number;
+  spawnY: number;
+}
+
+const TEAM_SPAWN_INSET = 60;
+
+// Single source of truth for team spawns and base markers. The server spawns
+// players here and checks deliveries against the marker; the client draws the
+// markers at the same coordinates. Keeping them together means moving a base
+// only requires editing this object, not matching constants in both packages.
+export const TEAM_BASES = {
+  blue: {
+    markerX: BASE_ZONE_WIDTH / 2,
+    spawnX: TEAM_SPAWN_INSET,
+    spawnY: MAP_HEIGHT / 2,
+  },
+  gold: {
+    markerX: MAP_WIDTH - BASE_ZONE_WIDTH / 2,
+    spawnX: MAP_WIDTH - TEAM_SPAWN_INSET,
+    spawnY: MAP_HEIGHT / 2,
+  },
+} as const satisfies Record<TeamKey, TeamBase>;
+
+export function getTeamBase(team: string): TeamBase {
+  return team === "gold" ? TEAM_BASES.gold : TEAM_BASES.blue;
+}
+
+// Fixed, symmetric resource spawn points: floor center, open-air center above
+// the top platform tier (flight-only), and one mirrored pair on the lower
+// platforms near each team's side.
+export const RESOURCE_SPAWNS: ReadonlyArray<{ x: number; y: number }> = [
+  { x: 640, y: 632 },
+  { x: 640, y: 232 },
+  { x: 240, y: 504 },
+  { x: 1040, y: 504 },
+];

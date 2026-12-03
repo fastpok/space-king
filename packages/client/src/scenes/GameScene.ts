@@ -4,8 +4,7 @@ import {
   type GameRoomState,
   TICK_RATE,
   TILE_SIZE,
-  MAP_WIDTH,
-  BASE_ZONE_WIDTH,
+  TEAM_BASES,
   ATTACK_HITBOX_REACH,
   KING_KILLS_TO_WIN,
   RESOURCE_WIN_SCORE,
@@ -137,8 +136,8 @@ export class GameScene extends Phaser.Scene {
 
     // Base markers -- resources delivered within BASE_ZONE_WIDTH of each team's
     // edge score, so the marker sits at the center of that zone.
-    this.add.image(BASE_ZONE_WIDTH / 2, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0x4488ff).setDepth(-1.4);
-    this.add.image(MAP_WIDTH - BASE_ZONE_WIDTH / 2, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0xffaa00).setDepth(-1.4);
+    this.add.image(TEAM_BASES.blue.markerX, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0x4488ff).setDepth(-1.4);
+    this.add.image(TEAM_BASES.gold.markerX, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0xffaa00).setDepth(-1.4);
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],

@@ -131,11 +131,6 @@ kept only as a compressed "Done" record at the bottom.
   _Done when:_ adding/removing a lobby control no longer requires recalculating
   every Y offset.
 
-- [ ] **TD-4 · P2 — Move resource spawns into shared map data**
-  `RESOURCE_SPAWNS` currently lives in `GameRoom`; base markers and spawn
-  positions should derive from the same map definition.
-  _Done when:_ the server has no hardcoded coordinates that duplicate map data.
-
 - [ ] **TD-5 · P2 — Server and integration tests**
   Add tests for phase transitions, ready/start, role limits, dash hits, King
   kills, resource pickup/delivery, victory, and reset. Consider a headless
@@ -189,5 +184,8 @@ this file; full detail remains in git history.
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
 - [x] **Bug fixes** — the rules screen no longer calls the King "tough", and the
   meaningless 1 HP bar overlay was removed.
+- [x] **Map data** — team spawns, base marker positions and resource spawn
+  points moved into `shared/src/map.ts`; server and client read the same
+  coordinates.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.

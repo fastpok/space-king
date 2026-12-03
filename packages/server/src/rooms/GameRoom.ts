@@ -14,14 +14,14 @@ import {
   BASE_ZONE_HEIGHT,
   FLOOR_TOP_Y,
   BASE_ZONE_WIDTH,
-  MAP_WIDTH,
-  MAP_HEIGHT,
   LEVEL_MAP_DATA,
   ROLE_CONFIG,
   isRoleKey,
   decodeRole,
   createBody,
   stepBody,
+  getTeamBase,
+  RESOURCE_SPAWNS,
   type MapData,
   type EntityBody,
   type RoleKey,
@@ -55,16 +55,6 @@ function createPlayerSession(body: EntityBody): PlayerSession {
 }
 
 const MAX_CATCHUP_MS = 250;
-
-// Fixed, symmetric spawn points: floor center, open-air center above the top
-// platform tier (flight-only), and one mirrored pair on the lower platforms
-// near each team's side. Recomputed for the 1280x720 map (see map.ts).
-const RESOURCE_SPAWNS: { x: number; y: number }[] = [
-  { x: 640, y: 632 },
-  { x: 640, y: 232 },
-  { x: 240, y: 504 },
-  { x: 1040, y: 504 },
-];
 
 function isValidInput(msg: unknown): msg is StoredInput {
   return (
@@ -169,8 +159,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
       const body = this.sessions.get(client.sessionId)?.body;
       if (body) {
-        body.spawnX = team === "blue" ? 60 : MAP_WIDTH - 60;
-        body.spawnY = MAP_HEIGHT / 2;
+        const base = getTeamBase(team);
+        body.spawnX = base.spawnX;
+        body.spawnY = base.spawnY;
       }
     });
 
@@ -182,8 +173,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       if (!player || !player.pending) return;
 
       player.pending = false;
-      const spawnX = player.team === "blue" ? 60 : MAP_WIDTH - 60;
-      const spawnY = MAP_HEIGHT / 2;
+      const base = getTeamBase(player.team);
+      const spawnX = base.spawnX;
+      const spawnY = base.spawnY;
       player.x = spawnX;
       player.y = spawnY;
 
@@ -212,8 +204,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (team === "blue") this.blueTeamCount++;
     else this.goldTeamCount++;
 
-    const spawnX = team === "blue" ? 60 : MAP_WIDTH - 60;
-    const spawnY = MAP_HEIGHT / 2;
+    const base = getTeamBase(team);
+    const spawnX = base.spawnX;
+    const spawnY = base.spawnY;
 
     const player = new PlayerSchema();
     player.id = client.sessionId;
@@ -424,9 +417,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
         // Must actually touch the base marker, not just be anywhere above
         // its x-range -- AABB overlap against the marker's footprint.
+        const base = getTeamBase(carrierPlayer.team);
         const inBaseX = carrierPlayer.team === "blue"
-          ? carrierBody.x < BASE_ZONE_WIDTH
-          : carrierBody.x + carrierBody.width > MAP_WIDTH - BASE_ZONE_WIDTH;
+          ? carrierBody.x < base.markerX + BASE_ZONE_WIDTH / 2
+          : carrierBody.x + carrierBody.width > base.markerX - BASE_ZONE_WIDTH / 2;
         const inBaseY = carrierBody.y + carrierBody.height > FLOOR_TOP_Y - BASE_ZONE_HEIGHT
           && carrierBody.y < FLOOR_TOP_Y;
         const inBase = inBaseX && inBaseY;
