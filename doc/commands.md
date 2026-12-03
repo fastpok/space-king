@@ -30,6 +30,9 @@ pnpm test
 ```bash
 npx skills list       # installed project skills
 npx skills update     # refresh from skills-lock.json sources
+
+# install into .agents/skills
+npx skills add <owner/repo> --skill <name> --agent opencode --copy -y
 ```
 
 ## Build shared (required before server/client build or dev)

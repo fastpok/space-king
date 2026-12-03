@@ -54,8 +54,10 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - `doc/deploy.md`, `doc/commands.md` — deployment and command references.
 
 ## Skills
-- `.claude/skills/space-king` — project-specific rules and change map.
-- Official Phaser 4 skills (`.claude/skills/*`) describe Phaser **4.3**; the project is on **4.2.1**. Check that an API exists before using 4.3-only features (SDF shapes, some filter/audio additions).
+- Skills live in `.agents/skills` (OpenCode discovers this directory natively).
+  Reinstall with `npx skills add <source> --skill <name> --agent opencode --copy -y`.
+- `.agents/skills/space-king` — project-specific rules and change map.
+- Official Phaser 4 skills (`.agents/skills/*`) describe Phaser **4.3**; the project is on **4.2.1**. Check that an API exists before using 4.3-only features (SDF shapes, some filter/audio additions).
 - `colyseus` — official Colyseus 0.18 / Schema 5 skill; use it before changing rooms, schema, or SDK calls.
 - `pixel-art-sprites` — palette, silhouette, sprite-sheet, and animation review guidance.
 - `skills-lock.json` tracks installed skill sources; refresh with `npx skills update`.

@@ -52,7 +52,7 @@ Do not use `pkill`, `killall`, or SIGTERM on project processes.
 
 ## Skills
 
-- **Phaser skills** (`.claude/skills/*`) target Phaser 4.3, but the project runs
+- **Phaser skills** (`.agents/skills/*`) target Phaser 4.3, but the project runs
   **4.2.1**. APIs new in 4.3 may not exist; check the installed types before use.
 - **`colyseus`** covers the 0.18 / Schema 5 APIs the server now uses (rooms,
   schema, SDK, reconnection, prediction). Load it before changing server
