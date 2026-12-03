@@ -35,17 +35,25 @@ pnpm run dev              # start both concurrently (requires build:shared)
   source as `*.test.ts` under `packages/*/src/`.
   - `packages/shared/src/physics.test.ts` — gravity, flight, jump, dash, collision
   - `packages/shared/src/roles.test.ts` — role decoding and capability flags
+  - `packages/shared/src/map.test.ts` — team bases, spawns, resource symmetry
+  - `packages/server/src/rooms/match/*.test.ts` — combat, resources, victory, phase
   - `packages/client/src/anims/animationDirector.test.ts` — animation priority/facing/hit flash
 - Type-check with `pnpm run type-check`; full build with `pnpm run build`.
-- There are no `GameRoom` integration tests and no E2E tests yet — see
-  `doc/tasks.md` (`TD-5`, `TD-6`).
+- E2E tests use **Playwright Test** (`pnpm test:e2e`). `playwright.config.ts`
+  starts the server and client automatically; suites live in `e2e/*.spec.ts`.
+  - First run on a new machine: `pnpm exec playwright install chromium`
+  - Reports: `pnpm run test:e2e:report`; artifacts in `test-results/`
+  - On Alpine, set `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium` (the config
+    detects it automatically).
+- There is no headless `GameRoom` integration harness yet — see
+  `doc/tasks.md` (`TD-5`).
 - Manual browser testing at `http://localhost:3000` for Phaser rendering.
 - To test game logic server-side, write a throwaway Node.js script that imports `@space-king/shared` (first run `pnpm run build:shared`), or add a Vitest suite.
 - **Playwright MCP** is configured locally via the gitignored `opencode.json`. Use it for browser-based testing when available:
   - Server: `pnpm run dev:server &>/tmp/server.log &`
   - Client: `pnpm run dev:client &>/tmp/client.log &`
   - Or both: `pnpm run dev &>/tmp/space-dev.log &`
-- **Screenshots** from Playwright go to `screenshots/dev/`.
+- **Screenshots** from manual Playwright runs go to `screenshots/dev/`.
 
 ## Documentation
 - `doc/current-state.md` — what the game does today, system by system.
@@ -60,6 +68,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - Official Phaser 4 skills (`.agents/skills/*`) describe Phaser **4.3**; the project is on **4.2.1**. Check that an API exists before using 4.3-only features (SDF shapes, some filter/audio additions).
 - `colyseus` — official Colyseus 0.18 / Schema 5 skill; use it before changing rooms, schema, or SDK calls.
 - `pixel-art-sprites` — palette, silhouette, sprite-sheet, and animation review guidance.
+- `playwright-cli` / `playwright-trace` / `playwright-component-testing` — installed with `npx playwright init-skills --loop agents`; browser automation, trace inspection, and component-test guidance.
 - `skills-lock.json` tracks installed skill sources; refresh with `npx skills update`.
 
 ## ESM Imports (Server & Shared)

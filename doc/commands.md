@@ -26,6 +26,22 @@ pnpm run type-check
 pnpm test
 ```
 
+## Run E2E tests
+```bash
+pnpm test:e2e          # Playwright starts server + client automatically
+pnpm test:e2e:ui       # interactive UI mode
+pnpm test:e2e:report   # open the last HTML report
+
+# one-time browser install on a new machine
+pnpm exec playwright install chromium
+```
+
+On Alpine, the Playwright-managed Chromium does not run; install the system
+package and the config will use it:
+```bash
+sudo apk add chromium
+```
+
 ## Skills
 ```bash
 npx skills list       # installed project skills

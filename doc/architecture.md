@@ -77,6 +77,9 @@ space-king/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── nginx.conf
+├── e2e/                          # Playwright specs + helpers
+├── playwright.config.ts          # auto-starts server/client for E2E
+├── .github/workflows/ci.yml      # type-check, unit tests, build, E2E
 ├── package.json                  # workspace scripts
 ├── pnpm-workspace.yaml
 └── tsconfig.base.json

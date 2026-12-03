@@ -111,6 +111,13 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Bugs and tech debt
 
+- [ ] **BUG-4 · P2 — Ground attack consumes cooldown without dashing**
+  Pressing attack while standing on the floor sets `attackCooldown` but the same
+  physics step clears `dashTimer` on ground contact, so no dive, no `attackSeq`,
+  and no animation plays. Either allow a ground-start dive or skip the attack
+  (and the cooldown) while grounded.
+  _Done when:_ pressing attack on the floor has a visible, intentional result.
+
 - [ ] **TD-3 · P2 — Refactor `LobbyScene` layout**
   The scene is ~500 lines with manual vertical layout math. Extract a roster
   column component and a small layout helper.
@@ -175,8 +182,11 @@ this file; full detail remains in git history.
   coordinates.
 - [x] **GameRoom split** — input/session, combat, resources, victory and phase
   timers extracted to `rooms/match/*` with narrow interfaces.
-- [x] **CI** — GitHub Actions runs install, shared build, type-check, tests and
-  the full build on every push and pull request.
+- [x] **CI** — GitHub Actions runs install, type-check, tests and the full build
+  on every push/pull request, plus a Playwright E2E job.
+- [x] **E2E tests** — Playwright Test drives the canvas UI through the scene
+  manager: menu/rules smoke test and a full room → ready → start → move →
+  attack flow that asserts predicted and server positions agree.
 - [x] **Native prediction** — migrated to Colyseus 0.18 `defineInput` +
   `setFixedTimestep` on the server and `Predict` reconciler/lerp on the client;
   the custom input queue, ack field and snapshot buffers are gone.

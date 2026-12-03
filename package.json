@@ -12,9 +12,13 @@
     "build:client": "pnpm run -C packages/client build",
     "build": "pnpm run build:shared && pnpm run build:server && pnpm run build:client",
     "type-check": "pnpm run -r type-check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^10.1.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
