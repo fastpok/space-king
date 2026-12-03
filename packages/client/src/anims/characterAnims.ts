@@ -83,14 +83,14 @@ export const SOLDIER_ANIM_SHEETS = {
     walk: soldierSheet("blue", "walk", 6),
     air: soldierSheet("blue", "air", 8),
     attack: soldierSheet("blue", "attack", 4, SOLDIER_ATTACK_FRAME_HEIGHT),
-    death: soldierSheet("blue", "death", 7),
+    death: soldierSheet("blue", "death", 5),
   },
   gold: {
     idle: soldierSheet("gold", "idle", 4),
     walk: soldierSheet("gold", "walk", 6),
     air: soldierSheet("gold", "air", 8),
     attack: soldierSheet("gold", "attack", 4, SOLDIER_ATTACK_FRAME_HEIGHT),
-    death: soldierSheet("gold", "death", 7),
+    death: soldierSheet("gold", "death", 5),
   },
 } as const;
 
@@ -100,14 +100,14 @@ export const KING_ANIM_SHEETS = {
     walk: kingSheet("blue", "walk", 6),
     air: kingSheet("blue", "air", 8),
     attack: kingSheet("blue", "attack", 4, KING_ATTACK_FRAME_HEIGHT),
-    death: kingSheet("blue", "death", 7),
+    death: kingSheet("blue", "death", 5),
   },
   gold: {
     idle: kingSheet("gold", "idle", 4),
     walk: kingSheet("gold", "walk", 6),
     air: kingSheet("gold", "air", 8),
     attack: kingSheet("gold", "attack", 4, KING_ATTACK_FRAME_HEIGHT),
-    death: kingSheet("gold", "death", 7),
+    death: kingSheet("gold", "death", 5),
   },
 } as const;
 
@@ -120,13 +120,13 @@ export const WORKER_ANIM_SHEETS = {
     walk: workerSheet("blue", "walk", 6),
     air: workerSheet("blue", "air", 6),
     attack: workerBlueIdle,
-    death: workerSheet("blue", "death", 7),
+    death: workerSheet("blue", "death", 5),
   },
   gold: {
     idle: workerGoldIdle,
     walk: workerSheet("gold", "walk", 6),
     air: workerSheet("gold", "air", 6),
     attack: workerGoldIdle,
-    death: workerSheet("gold", "death", 7),
+    death: workerSheet("gold", "death", 5),
   },
 } as const;
