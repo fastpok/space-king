@@ -1,4 +1,4 @@
-# Slayer King
+# Space King
 
 This is an attempt to build a game similar to Killer Queen with the help of an LLM.
 

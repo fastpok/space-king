@@ -1,6 +1,6 @@
 ---
 name: commit-changes
-description: Split uncommitted git changes into logical commits, update doc/roadmap.md if the changes complete or advance a roadmap item, then commit everything (after user confirmation) using this repo's commit-message style. Use when the user wants to commit work in slayer-king, not just plan the split.
+description: Split uncommitted git changes into logical commits, update doc/roadmap.md if the changes complete or advance a roadmap item, then commit everything (after user confirmation) using this repo's commit-message style. Use when the user wants to commit work in space-king, not just plan the split.
 ---
 
 Run `git status --short` and `git diff HEAD` (fall back to `git diff` if HEAD doesn't exist) to see the full picture of uncommitted changes.

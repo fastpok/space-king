@@ -1,4 +1,4 @@
-# Slayer King — Agent Rules
+# Space King — Agent Rules
 
 ## Package Manager
 - Use `pnpm` via corepack. Do not use `npm` or `yarn`.
@@ -6,7 +6,7 @@
 ## Running the Project
 - **Do not run servers or processes in the background** without user confirmation.
 - **Do not use `pkill`, `killall`, or SIGTERM** on project processes.
-- `pnpm run build:shared` is required before any dev or build command that imports from `@slayer-king/shared`. Both server and client depend on it as `workspace:*`.
+- `pnpm run build:shared` is required before any dev or build command that imports from `@space-king/shared`. Both server and client depend on it as `workspace:*`.
 - All builds must pass TypeScript checks. TypeScript 7 with `strict: true`, `experimentalDecorators` required for Colyseus `@type` decorators.
 
 ## Key Commands
@@ -34,11 +34,11 @@ pnpm run dev              # start both concurrently (requires build:shared)
 ## Testing
 - No test framework is configured yet. There are no unit, integration, or e2e tests.
 - Manual browser testing at `http://localhost:3000` for Phaser rendering.
-- To test game logic server-side, write a throwaway Node.js script that imports `@slayer-king/shared` (first run `pnpm run build:shared`).
+- To test game logic server-side, write a throwaway Node.js script that imports `@space-king/shared` (first run `pnpm run build:shared`).
 - **Playwright MCP** is configured in `opencode.json`. Use it for browser-based testing:
   - Server: `pnpm run dev:server &>/tmp/server.log &`
   - Client: `pnpm run dev:client &>/tmp/client.log &`
-  - Or both: `pnpm run dev &>/tmp/slayer-dev.log &`
+  - Or both: `pnpm run dev &>/tmp/space-dev.log &`
 - **Screenshots** from Playwright go to `screenshots/dev/`.
 
 ## ESM Imports (Server & Shared)

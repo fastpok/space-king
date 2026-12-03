@@ -1,8 +1,8 @@
-# Slayer King — Roadmap
+# Space King — Roadmap
 
 ## Concept
 
-**Slayer King** is a browser-based 2D platformer PvP game with multiplayer,
+**Space King** is a browser-based 2D platformer PvP game with multiplayer,
 styled as a light parody of grimdark sci-fi war epics: armored super-soldiers
 with jetpacks and swords. Two teams (Blue / Gold) fight on a symmetrical
 arena. Everyone — **King** and **Soldier** alike — flies jetpack-style and
@@ -38,14 +38,14 @@ Bots are added manually as needed ("Add Bot" button in the lobby, not yet implem
 - **Entity interpolation** — remote players rendered 50ms in the past with buffered snapshots for smooth movement.
 - **Fixed tickrate** — server and client use accumulator loop at 60 Hz with catch-up clamp (250ms).
 - **Input queue** — server enqueues client inputs per session, processes one per tick, tracks `lastProcessedInputSeq`.
-- **Deterministic physics** — `applyInput` + `stepPhysics` shared between server and client via `@slayer-king/shared`.
+- **Deterministic physics** — `applyInput` + `stepPhysics` shared between server and client via `@space-king/shared`.
 - Server sends **state snapshots** at 20 Hz (Colyseus `setPatchRate`).
 - Bots will live on the server, controlled by a finite state machine.
 
 ## Project Structure
 
 ```
-slayer-king/
+space-king/
 ├── doc/
 │   └── roadmap.md
 ├── packages/
@@ -165,14 +165,14 @@ Everyone is a one-hit kill (1 HP / 1 damage). Capability per role (fly/jump/atta
 - [x] Dockerfile — multi-stage build (shared+server+client → server + nginx images)
 - [x] nginx.conf — static serve, WebSocket proxy, `/rooms` proxy, `/matchmake` proxy
 - [x] docker-compose.yml — server + nginx services
-- [x] DNS: A-record `slayer-king.fastpok.ru` → VPS IP
+- [x] DNS: A-record `space-king.fastpok.ru` → VPS IP
 - [x] HTTPS: certbot cert, host nginx on 18443 (443 in use by xray) proxy → docker nginx:8080
 - [x] First deploy: `git clone`, `docker compose up -d --build`
 - [x] Update command: `git pull && docker compose up -d --build`
 
 ### Stage 4 — Settings & Polish ✅
 - [x] Settings screen with toggles (FPS, server ghost)
-- [x] Settings persisted in localStorage (`slayer-king-settings`)
+- [x] Settings persisted in localStorage (`space-king-settings`)
 - [x] FPS counter and server ghost disabled by default
 - [x] FPS counter controlled by setting — show/hide across all scenes
 - [x] Server ghost controlled by setting — show/hide in GameScene
@@ -204,7 +204,7 @@ different art direction (armored space-trooper parody instead of knights).
   - [x] Flip sprites horizontally based on movement direction (`flipX`)
   - [x] Hit feedback: white tween-flash (`setTint` + `setTintMode(FILL)`) instead of a dedicated hit animation
   - [x] Turn: instant flip, no dedicated turn animation
-  - [x] Frame dimensions and hitbox constants updated in `@slayer-king/shared`: Soldier frame 64×64, hitbox now 36×62 (tuned since, see [constants.ts](../packages/shared/src/constants.ts))
+  - [x] Frame dimensions and hitbox constants updated in `@space-king/shared`: Soldier frame 64×64, hitbox now 36×62 (tuned since, see [constants.ts](../packages/shared/src/constants.ts))
   - [x] Debug: hitbox (yellow) and server ghost (red) rectangles at `bodyW × bodyH`
 - [x] **5e. Death animation** — `death.png` spritesheet per team (7 frames, 10fps, no loop), plays once on `alive: false` and holds last frame until respawn
 
@@ -227,7 +227,7 @@ different art direction (armored space-trooper parody instead of knights).
 - [ ] Sounds: footsteps, sword hit, resource pickup, victory
 
 ### Stage 7.5 — UI Design System ✅
-- [x] Custom bitmap font (`slayer-king.ttf`) and typography scale ([typography.ts](../packages/client/src/ui/typography.ts))
+- [x] Custom bitmap font (`space-king.ttf`) and typography scale ([typography.ts](../packages/client/src/ui/typography.ts))
 - [x] Theme tokens: colors, fonts ([theme.ts](../packages/client/src/ui/theme.ts))
 - [x] Reusable components: `Button` (+ hover state), `Panel`, `Label`, `RoomListItem`, `ToggleRow`
       ([ui/components/](../packages/client/src/ui/components/))
@@ -322,8 +322,8 @@ ways instead of one.
         animation key just points at its `idle` sheet since `canAttack: false` means it never plays
   - [x] Prompts deliberately avoid literal trademarked terms ("Warhammer", "Primarch", "Space
         Marine") — same visual territory via generic descriptive language
-  - [x] Renaming the project to `space-king` was raised but **explicitly deferred** — this stage is
-        visual-only, package names/repo/domain all stay `slayer-king`
+  - [x] Renaming the project from `slayer-king` to `space-king` was raised here and later completed
+        as a full repo/package/domain rename
 
 - [x] **12f. Sword-below hitbox, HUD redesign, remove resource respawn** — playtest follow-up
   - [x] Dash-attack hitbox is now a blade-shaped zone below the attacker's feet
