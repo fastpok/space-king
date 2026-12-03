@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@slayer-king/shared";
+import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@space-king/shared";
 import { Button, Label, Panel, COLORS } from "../ui";
 
 interface Section {

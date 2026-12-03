@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { DASH_DURATION_MS } from "@slayer-king/shared";
+import { DASH_DURATION_MS } from "@space-king/shared";
 import {
   ANIM_KEYS,
   SOLDIER_ANIM_SHEETS,

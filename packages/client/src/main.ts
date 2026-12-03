@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { MAP_WIDTH, MAP_HEIGHT } from "@slayer-king/shared";
+import { MAP_WIDTH, MAP_HEIGHT } from "@space-king/shared";
 import { MenuScene } from "./scenes/MenuScene";
 import { BootScene } from "./scenes/BootScene";
 import { LobbyScene } from "./scenes/LobbyScene";

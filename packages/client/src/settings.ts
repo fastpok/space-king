@@ -5,7 +5,7 @@ export interface GameSettings {
   showAttackHitboxes: boolean;
 }
 
-const STORAGE_KEY = "slayer-king-settings";
+const STORAGE_KEY = "space-king-settings";
 
 const DEFAULTS: GameSettings = {
   showFps: false,

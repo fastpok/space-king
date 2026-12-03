@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { Client, type Room } from "@colyseus/sdk";
-import { type GameRoomState } from "@slayer-king/shared";
+import { type GameRoomState } from "@space-king/shared";
 import { Button, Label, RoomListItem, COLORS, BUTTON_SIZE, SPACING } from "../ui";
 
 interface RoomInfo {
@@ -148,7 +148,7 @@ export class LobbyScene extends Phaser.Scene {
     this.createBtn?.setLabel("CREATING...");
     this.createBtn?.setEnabled(false);
     try {
-      const { GameRoomState } = await import("@slayer-king/shared");
+      const { GameRoomState } = await import("@space-king/shared");
       const room = await this.client?.create("game", {}, GameRoomState);
       if (room) this.onJoinedRoom(room);
       else {
@@ -218,7 +218,7 @@ export class LobbyScene extends Phaser.Scene {
     item?.setText("[ JOINING... ]");
     item?.setColor(COLORS.muted);
     try {
-      const { GameRoomState } = await import("@slayer-king/shared");
+      const { GameRoomState } = await import("@space-king/shared");
       const room = await this.client?.joinById(roomId, {}, GameRoomState);
       if (room) this.onJoinedRoom(room);
       else {

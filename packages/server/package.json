@@ -1,5 +1,5 @@
 {
-  "name": "@slayer-king/server",
+  "name": "@space-king/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "@colyseus/core": "^0.17.0",
     "@colyseus/schema": "^4.0.0",
     "@colyseus/ws-transport": "^0.17.0",
-    "@slayer-king/shared": "workspace:*",
+    "@space-king/shared": "workspace:*",
     "@types/express": "^5.0.6",
     "express": "^5.2.1"
   },

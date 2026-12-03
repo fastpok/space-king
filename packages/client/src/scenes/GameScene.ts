@@ -18,7 +18,7 @@ import {
   stepBody,
   type EntityBody,
   type MapData,
-} from "@slayer-king/shared";
+} from "@space-king/shared";
 import { InputManager, type InputState } from "../input/InputManager";
 import { generateTileset, TILESET_KEY, generateResourceTexture, RESOURCE_KEY } from "../render/TilesetGenerator";
 import { getSettings } from "../settings";

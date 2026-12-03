@@ -7,7 +7,7 @@ import {
   KING_ATTACK_FRAME_HEIGHT,
   WORKER_FRAME_WIDTH,
   WORKER_FRAME_HEIGHT,
-} from "@slayer-king/shared";
+} from "@space-king/shared";
 
 export const ANIM_KEYS = {
   soldier_blue_idle: "soldier_blue_idle",

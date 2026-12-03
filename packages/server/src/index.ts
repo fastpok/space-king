@@ -27,5 +27,5 @@ app.get("/rooms", async (_req, res) => {
 });
 
 server.listen(port).then(() => {
-  console.log(`Slayer King server listening on ws://localhost:${port}`);
+  console.log(`Space King server listening on ws://localhost:${port}`);
 });

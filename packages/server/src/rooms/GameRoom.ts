@@ -25,7 +25,7 @@ import {
   type MapData,
   type EntityBody,
   type RoleKey,
-} from "@slayer-king/shared";
+} from "@space-king/shared";
 
 interface StoredInput {
   seq: number;

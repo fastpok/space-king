@@ -1,4 +1,4 @@
-export const FONT_FAMILY = '"SlayerKing"';
+export const FONT_FAMILY = '"SpaceKing"';
 
 export const COLORS = {
   background: "#1a1a2e",

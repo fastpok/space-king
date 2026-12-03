@@ -3,7 +3,7 @@ set -euo pipefail
 
 BASE_URL="https://backblaze.pixellab.ai/file/pixellab-characters/70473e7f-7f96-4495-b5a3-3c2d40b702cf"
 SPRITES_DIR="packages/client/public/assets/sprites"
-TMPDIR="/tmp/slayer-sprites"
+TMPDIR="/tmp/space-sprites"
 mkdir -p "$TMPDIR" "$SPRITES_DIR"
 
 download_frames() {

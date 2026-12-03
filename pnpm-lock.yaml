@@ -23,7 +23,7 @@ importers:
       '@colyseus/sdk':
         specifier: ^0.17.0
         version: 0.17.43(@colyseus/core@0.17.44)(typescript@7.0.2)
-      '@slayer-king/shared':
+      '@space-king/shared':
         specifier: workspace:*
         version: link:../shared
       phaser:
@@ -45,7 +45,7 @@ importers:
       '@colyseus/ws-transport':
         specifier: ^0.17.0
         version: 0.17.13(@colyseus/core@0.17.44)(express@5.2.1(supports-color@10.2.2))
-      '@slayer-king/shared':
+      '@space-king/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/express':
