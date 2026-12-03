@@ -111,12 +111,6 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Bugs and tech debt
 
-- [ ] **TD-2 · P2 — Split up `GameRoom`**
-  Extract combat, resources, and match phase handling into focused modules so
-  the room class is lifecycle + orchestration only.
-  _Done when:_ each extracted module has a narrow interface and no duplicated
-  state.
-
 - [ ] **TD-3 · P2 — Refactor `LobbyScene` layout**
   The scene is ~500 lines with manual vertical layout math. Extract a roster
   column component and a small layout helper.
@@ -175,6 +169,8 @@ this file; full detail remains in git history.
 - [x] **Map data** — team spawns, base marker positions and resource spawn
   points moved into `shared/src/map.ts`; server and client read the same
   coordinates.
+- [x] **GameRoom split** — input/session, combat, resources, victory and phase
+  timers extracted to `rooms/match/*` with narrow interfaces.
 - [x] **CI** — GitHub Actions runs install, shared build, type-check, tests and
   the full build on every push and pull request.
 - [x] **Netcode evaluation** — Colyseus 0.18 native prediction reviewed against

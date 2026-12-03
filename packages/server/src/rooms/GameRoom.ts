@@ -7,13 +7,6 @@ import {
   COUNTDOWN_DURATION,
   SNAPSHOT_RATE,
   TICK_RATE,
-  KING_KILLS_TO_WIN,
-  RESOURCE_WIN_SCORE,
-  RESOURCE_PICKUP_RADIUS,
-  ATTACK_HITBOX_REACH,
-  BASE_ZONE_HEIGHT,
-  FLOOR_TOP_Y,
-  BASE_ZONE_WIDTH,
   LEVEL_MAP_DATA,
   ROLE_CONFIG,
   isRoleKey,
@@ -23,50 +16,21 @@ import {
   getTeamBase,
   RESOURCE_SPAWNS,
   type MapData,
-  type EntityBody,
   type RoleKey,
 } from "@space-king/shared";
 
-interface StoredInput {
-  seq: number;
-  left: boolean;
-  right: boolean;
-  jump: boolean;
-  attack: boolean;
-}
-
-// Everything the room tracks for one connected player, keyed by sessionId in
-// the single `sessions` map below. Created once in onJoin, destroyed once in
-// onLeave -- no field here can exist without the others, unlike the five
-// separately-maintained parallel maps this replaced.
-interface PlayerSession {
-  body: EntityBody;
-  inputQueue: StoredInput[];
-  lastInput: StoredInput | null;
-  // Targets already hit by the current dash, so one dash can't multi-hit the
-  // same target across ticks. Cleared (not reallocated) each time a new dash
-  // starts -- see updateGameplay.
-  dashHits: Set<string>;
-  wasDashing: boolean;
-}
-
-function createPlayerSession(body: EntityBody): PlayerSession {
-  return { body, inputQueue: [], lastInput: null, dashHits: new Set(), wasDashing: false };
-}
+import {
+  type PlayerSession,
+  advanceInput,
+  createPlayerSession,
+  isValidInput,
+} from "./match/session.js";
+import { findDashHitTargets, type CombatTarget } from "./match/combat.js";
+import { isInsideTeamBase, isInPickupRange } from "./match/resources.js";
+import { evaluateVictory } from "./match/victory.js";
+import { GAMEOVER_DURATION_MS, tickTimer } from "./match/phase.js";
 
 const MAX_CATCHUP_MS = 250;
-
-function isValidInput(msg: unknown): msg is StoredInput {
-  return (
-    typeof msg === "object" &&
-    msg !== null &&
-    typeof (msg as Record<string, unknown>).seq === "number" &&
-    typeof (msg as Record<string, unknown>).left === "boolean" &&
-    typeof (msg as Record<string, unknown>).right === "boolean" &&
-    typeof (msg as Record<string, unknown>).jump === "boolean" &&
-    typeof (msg as Record<string, unknown>).attack === "boolean"
-  );
-}
 
 export class GameRoom extends Room<{ state: GameRoomState }> {
   private sessions = new Map<string, PlayerSession>();
@@ -288,10 +252,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private updateCountdown(dtMs: number) {
-    this.countdownMs -= dtMs;
+    const tick = tickTimer(this.countdownMs, dtMs);
+    this.countdownMs = tick.remainingMs;
     this.state.countdown = Math.max(0, Math.ceil(this.countdownMs / 1000));
 
-    if (this.countdownMs <= 0) {
+    if (tick.finished) {
       this.startGame();
     }
   }
@@ -365,10 +330,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         continue;
       }
 
-      const dequeued = session.inputQueue.length > 0 ? session.inputQueue.shift()! : null;
-      if (dequeued) session.lastInput = dequeued;
-
-      stepBody(body, this.map, dequeued ?? session.lastInput, dt);
+      const { input, seq } = advanceInput(session);
+      stepBody(body, this.map, input, dt);
 
       const isDashing = body.dashTimer > 0;
       if (isDashing && !session.wasDashing) {
@@ -390,7 +353,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         player.hp = body.hp;
         player.alive = body.hp > 0;
         player.vy = body.vy;
-        player.lastProcessedInputSeq = dequeued ? dequeued.seq : player.lastProcessedInputSeq;
+        if (seq !== null) player.lastProcessedInputSeq = seq;
       }
     }
 
@@ -417,15 +380,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
         // Must actually touch the base marker, not just be anywhere above
         // its x-range -- AABB overlap against the marker's footprint.
-        const base = getTeamBase(carrierPlayer.team);
-        const inBaseX = carrierPlayer.team === "blue"
-          ? carrierBody.x < base.markerX + BASE_ZONE_WIDTH / 2
-          : carrierBody.x + carrierBody.width > base.markerX - BASE_ZONE_WIDTH / 2;
-        const inBaseY = carrierBody.y + carrierBody.height > FLOOR_TOP_Y - BASE_ZONE_HEIGHT
-          && carrierBody.y < FLOOR_TOP_Y;
-        const inBase = inBaseX && inBaseY;
-
-        if (inBase) {
+        if (isInsideTeamBase(carrierBody, carrierPlayer.team)) {
           if (carrierPlayer.team === "blue") this.state.blueResources++;
           else this.state.goldResources++;
 
@@ -448,9 +403,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         const player = this.state.players.get(sessionId);
         if (!player || player.carrying) return;
 
-        const dx = body.x + body.width / 2 - resource.x;
-        const dy = body.y + body.height / 2 - resource.y;
-        if (dx * dx + dy * dy <= RESOURCE_PICKUP_RADIUS * RESOURCE_PICKUP_RADIUS) {
+        if (isInPickupRange(body, resource)) {
           resource.carriedBy = sessionId;
           player.carrying = true;
         }
@@ -465,31 +418,22 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const attackerTeam = this.getPlayerTeam(attackerSessionId);
     if (!attackerTeam) return;
 
-    const hits = attackerSession.dashHits;
+    const targets: CombatTarget[] = [];
+    for (const [sessionId, { body }] of this.sessions) {
+      const team = this.getPlayerTeam(sessionId);
+      if (team) targets.push({ sessionId, body, team });
+    }
 
-    // The blade's hit zone: a rect below the attacker's feet, not the body
-    // itself -- matches the "sword thrust below the character" attack pose.
-    const hitboxX = attacker.x;
-    const hitboxY = attacker.y + attacker.height;
-    const hitboxW = attacker.width;
-    const hitboxH = ATTACK_HITBOX_REACH;
+    const hits = findDashHitTargets(
+      attackerSessionId,
+      attacker,
+      attackerTeam,
+      targets,
+      attackerSession.dashHits,
+    );
 
-    for (const [sessionId, { body: target }] of this.sessions) {
-      if (sessionId === attackerSessionId) continue;
-      if (target.hp <= 0) continue;
-      if (hits.has(sessionId)) continue;
-
-      const targetTeam = this.getPlayerTeam(sessionId);
-      if (!targetTeam || targetTeam === attackerTeam) continue;
-
-      const overlaps =
-        hitboxX < target.x + target.width &&
-        hitboxX + hitboxW > target.x &&
-        hitboxY < target.y + target.height &&
-        hitboxY + hitboxH > target.y;
-      if (!overlaps) continue;
-
-      hits.add(sessionId);
+    for (const { sessionId, body: target } of hits) {
+      attackerSession.dashHits.add(sessionId);
       target.hp -= attacker.damage;
 
       const targetPlayer = this.state.players.get(sessionId);
@@ -515,35 +459,25 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private checkVictory() {
-    let winner: string | null = null;
-    let condition: "military" | "economic" | null = null;
+    const victory = evaluateVictory(
+      this.state.blueScore,
+      this.state.goldScore,
+      this.state.blueResources,
+      this.state.goldResources,
+    );
+    if (!victory) return;
 
-    if (this.state.blueScore >= KING_KILLS_TO_WIN) {
-      winner = "blue";
-      condition = "military";
-    } else if (this.state.goldScore >= KING_KILLS_TO_WIN) {
-      winner = "gold";
-      condition = "military";
-    } else if (this.state.blueResources >= RESOURCE_WIN_SCORE) {
-      winner = "blue";
-      condition = "economic";
-    } else if (this.state.goldResources >= RESOURCE_WIN_SCORE) {
-      winner = "gold";
-      condition = "economic";
-    }
-
-    if (winner && condition) {
-      this.state.winner = winner;
-      this.state.winCondition = condition;
-      this.state.phase = "gameover";
-      this.gameoverMs = 5000;
-      this.updateMetadata();
-    }
+    this.state.winner = victory.winner;
+    this.state.winCondition = victory.condition;
+    this.state.phase = "gameover";
+    this.gameoverMs = GAMEOVER_DURATION_MS;
+    this.updateMetadata();
   }
 
   private updateGameover(dtMs: number) {
-    this.gameoverMs -= dtMs;
-    if (this.gameoverMs <= 0) {
+    const tick = tickTimer(this.gameoverMs, dtMs);
+    this.gameoverMs = tick.remainingMs;
+    if (tick.finished) {
       this.resetToLobby();
     }
   }
