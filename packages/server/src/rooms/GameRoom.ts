@@ -15,26 +15,31 @@ import {
   stepBody,
   getTeamBase,
   RESOURCE_SPAWNS,
+  MoveInput,
   type MapData,
+  type EntityBody,
   type RoleKey,
 } from "@space-king/shared";
 
 import {
   type PlayerSession,
-  advanceInput,
   createPlayerSession,
-  isValidInput,
 } from "./match/session.js";
 import { findDashHitTargets, type CombatTarget } from "./match/combat.js";
 import { isInsideTeamBase, isInPickupRange } from "./match/resources.js";
 import { evaluateVictory } from "./match/victory.js";
 import { GAMEOVER_DURATION_MS, tickTimer } from "./match/phase.js";
 
-const MAX_CATCHUP_MS = 250;
+export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
+  // Colyseus 0.18 buffers decoded inputs per client. An empty tick synthesizes
+  // all-false input: the client predicts exactly the inputs it sends, so the
+  // server must not keep applying a stale "move right" frame on a gap.
+  inputs = this.defineInput(MoveInput, {
+    bufferMaxSize: 64,
+    idle: true,
+  });
 
-export class GameRoom extends Room<{ state: GameRoomState }> {
   private sessions = new Map<string, PlayerSession>();
-  private gameAccumulator = 0;
   private blueTeamCount = 0;
   private goldTeamCount = 0;
   private map!: MapData;
@@ -47,16 +52,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.maxClients = 8;
     this.resetResources();
     this.updateMetadata();
-    this.setSimulationInterval((dt) => this.gameLoop(dt), TICK_RATE * 1000);
+    this.setFixedTimestep((ctx) => this.gameLoop(ctx.dtMs), 1 / TICK_RATE);
     this.setPatchRate(SNAPSHOT_RATE);
-
-    this.onMessage("input", (client, message) => {
-      if (!isValidInput(message)) return;
-      const session = this.sessions.get(client.sessionId);
-      if (session) {
-        session.inputQueue.push(message);
-      }
-    });
 
     this.onMessage("ready", (client, message) => {
       if (this.state.phase !== "lobby") return;
@@ -126,6 +123,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         const base = getTeamBase(team);
         body.spawnX = base.spawnX;
         body.spawnY = base.spawnY;
+        player.spawnX = base.spawnX;
+        player.spawnY = base.spawnY;
       }
     });
 
@@ -144,9 +143,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       player.y = spawnY;
 
       this.spawnSession(client.sessionId, spawnX, spawnY, decodeRole(player.role));
-      const body = this.sessions.get(client.sessionId)!.body;
-      player.hp = body.hp;
-      player.maxHp = body.maxHp;
+      this.syncPlayerBody(player, this.sessions.get(client.sessionId)!.body);
       player.alive = true;
     });
 
@@ -196,6 +193,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
     if (!player.pending) {
       this.spawnSession(client.sessionId, spawnX, spawnY, "soldier");
+      this.syncPlayerBody(player, this.sessions.get(client.sessionId)!.body);
+      player.alive = true;
     }
 
     this.updateMetadata();
@@ -204,6 +203,30 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private spawnSession(sessionId: string, x: number, y: number, role: RoleKey) {
     const body = createBody(sessionId, x, y, role);
     this.sessions.set(sessionId, createPlayerSession(body));
+  }
+
+  // Mirrors every physics-relevant field onto the schema. The client's
+  // Predict.SimReconciler adopts these on each ack, so a missing field would
+  // desync the local rollback from the server.
+  private syncPlayerBody(player: PlayerSchema, body: EntityBody): void {
+    player.x = body.x;
+    player.y = body.y;
+    player.vx = body.vx;
+    player.vy = body.vy;
+    player.width = body.width;
+    player.height = body.height;
+    player.onGround = body.onGround;
+    player.hp = body.hp;
+    player.maxHp = body.maxHp;
+    player.damage = body.damage;
+    player.moveSpeed = body.moveSpeed;
+    player.attackCooldown = body.attackCooldown;
+    player.dashTimer = body.dashTimer;
+    player.thrusting = body.thrusting;
+    player.facingRight = body.facingRight;
+    player.respawnTimer = body.respawnTimer;
+    player.spawnX = body.spawnX;
+    player.spawnY = body.spawnY;
   }
 
   onLeave(client: Client) {
@@ -235,16 +258,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       case "countdown":
         this.updateCountdown(dtMs);
         break;
-      case "playing": {
-        const clamped = Math.min(dtMs, MAX_CATCHUP_MS);
-        this.gameAccumulator += clamped;
-        const stepMs = TICK_RATE * 1000;
-        while (this.gameAccumulator >= stepMs) {
-          this.gameAccumulator -= stepMs;
-          this.updateGameplay(stepMs / 1000);
-        }
+      case "playing":
+        this.updateGameplay(dtMs / 1000);
         break;
-      }
       case "gameover":
         this.updateGameover(dtMs);
         break;
@@ -284,16 +300,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       body.attackCooldown = 0;
       body.dashTimer = 0;
 
-      player.hp = body.hp;
-      player.maxHp = body.maxHp;
-      player.alive = true;
-
-      player.x = body.spawnX;
-      player.y = body.spawnY;
       body.x = body.spawnX;
       body.y = body.spawnY;
       body.vx = 0;
       body.vy = 0;
+      body.onGround = false;
+
+      this.syncPlayerBody(player, body);
+      player.alive = true;
       player.carrying = false;
     });
 
@@ -324,13 +338,15 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
       if (body.respawnTimer > 0) {
         body.respawnTimer -= dt * 1000;
+        const deadPlayer = this.state.players.get(sessionId);
+        if (deadPlayer) this.syncPlayerBody(deadPlayer, body);
         if (body.respawnTimer <= 0) {
           this.respawnPlayer(sessionId);
         }
         continue;
       }
 
-      const { input, seq } = advanceInput(session);
+      const input = this.inputs.get(sessionId).next();
       stepBody(body, this.map, input, dt);
 
       const isDashing = body.dashTimer > 0;
@@ -348,12 +364,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
       const player = this.state.players.get(sessionId);
       if (player) {
-        player.x = body.x;
-        player.y = body.y;
-        player.hp = body.hp;
+        this.syncPlayerBody(player, body);
         player.alive = body.hp > 0;
-        player.vy = body.vy;
-        if (seq !== null) player.lastProcessedInputSeq = seq;
       }
     }
 
@@ -517,8 +529,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         body.dashTimer = 0;
         session.dashHits.clear();
         session.wasDashing = false;
-        player.x = body.spawnX;
-        player.y = body.spawnY;
+        this.syncPlayerBody(player, body);
+        player.alive = true;
+        player.carrying = false;
       }
     });
   }
@@ -534,10 +547,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     body.vy = 0;
     body.hp = body.maxHp;
     body.respawnTimer = 0;
+    body.onGround = false;
 
-    player.x = body.spawnX;
-    player.y = body.spawnY;
-    player.hp = body.hp;
+    this.syncPlayerBody(player, body);
     player.alive = true;
   }
 }

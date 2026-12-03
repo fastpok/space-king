@@ -1,8 +1,7 @@
 import Phaser from "phaser";
-import { type Room } from "@colyseus/sdk";
+import { type Room, Predict, type InputHandle } from "@colyseus/sdk";
 import {
   type GameRoomState,
-  TICK_RATE,
   TILE_SIZE,
   TEAM_BASES,
   ATTACK_HITBOX_REACH,
@@ -15,10 +14,11 @@ import {
   decodeRole,
   createBody,
   stepBody,
+  MoveInput,
   type EntityBody,
   type MapData,
 } from "@space-king/shared";
-import { InputManager, type InputState } from "../input/InputManager";
+import { InputManager } from "../input/InputManager";
 import { generateTileset, TILESET_KEY, generateResourceTexture, RESOURCE_KEY } from "../render/TilesetGenerator";
 import { getSettings } from "../settings";
 import { ANIM_KEYS } from "../anims/characterAnims";
@@ -26,9 +26,6 @@ import { decideAnimation } from "../anims/animationDirector";
 import { Button, Label, Panel, COLORS } from "../ui";
 
 const INTERP_DELAY = 50;
-const MAX_BUFFER = 120;
-const FIXED_DT_MS = TICK_RATE * 1000;
-const MAX_CATCHUP_MS = 250;
 const DECOR_SCALE = 2;
 const TREE_BOTTOM_PAD = 7;
 const BUSH_BOTTOM_PAD = 1;
@@ -41,14 +38,46 @@ function sheetKey(team: string, role: string): string {
   return `${role}-${team}-idle`;
 }
 
-interface PosSnapshot {
+function readBodyFromPlayer(player: {
   x: number;
   y: number;
-  ts: number;
-}
-
-interface PendingInput extends InputState {
-  seq: number;
+  vx: number;
+  vy: number;
+  width: number;
+  height: number;
+  onGround: boolean;
+  role: string;
+  hp: number;
+  maxHp: number;
+  damage: number;
+  moveSpeed: number;
+  attackCooldown: number;
+  dashTimer: number;
+  thrusting: boolean;
+  facingRight: boolean;
+  respawnTimer: number;
+  spawnX: number;
+  spawnY: number;
+}, body: EntityBody): void {
+  body.x = player.x;
+  body.y = player.y;
+  body.vx = player.vx;
+  body.vy = player.vy;
+  body.width = player.width;
+  body.height = player.height;
+  body.onGround = player.onGround;
+  body.role = decodeRole(player.role);
+  body.hp = player.hp;
+  body.maxHp = player.maxHp;
+  body.damage = player.damage;
+  body.moveSpeed = player.moveSpeed;
+  body.attackCooldown = player.attackCooldown;
+  body.dashTimer = player.dashTimer;
+  body.thrusting = player.thrusting;
+  body.facingRight = player.facingRight;
+  body.respawnTimer = player.respawnTimer;
+  body.spawnX = player.spawnX;
+  body.spawnY = player.spawnY;
 }
 
 interface PlayerDisplay {
@@ -56,7 +85,6 @@ interface PlayerDisplay {
   serverGhost: Phaser.GameObjects.Rectangle;
   hitbox: Phaser.GameObjects.Rectangle;
   attackHitbox: Phaser.GameObjects.Rectangle;
-  buffer: PosSnapshot[];
   lastX: number;
   lastY: number;
   role: string;
@@ -84,10 +112,12 @@ export class GameScene extends Phaser.Scene {
   private gameOverOverlay?: Phaser.GameObjects.Container;
 
   private map!: MapData;
-  private localBody?: EntityBody;
-  private pendingInputs: PendingInput[] = [];
-  private inputSeq = 0;
-  private tickAccumulator = 0;
+  private predict!: Predict<GameRoomState>;
+  private inputHandle!: InputHandle<MoveInput>;
+  private world?: { body: EntityBody };
+  private me?: { dispose(): void };
+  private predicting = false;
+  private localWasDashing = false;
 
   constructor() {
     super("GameScene");
@@ -100,10 +130,10 @@ export class GameScene extends Phaser.Scene {
     this.scoreLabelBlue = undefined;
     this.scoreLabelGold = undefined;
     this.gameOverOverlay = undefined;
-    this.localBody = undefined;
-    this.pendingInputs = [];
-    this.inputSeq = 0;
-    this.tickAccumulator = 0;
+    this.world = undefined;
+    this.me = undefined;
+    this.predicting = false;
+    this.localWasDashing = false;
   }
 
   create() {
@@ -146,6 +176,13 @@ export class GameScene extends Phaser.Scene {
       ["j", "о"],
     );
 
+    // Native Colyseus 0.18 prediction: `attachAll` smooths remote players
+    // between snapshots; the local player gets a SimReconciler in
+    // ensurePrediction() once they are alive and the match is running.
+    this.predict = Predict.get(this.room, { mode: "lerp", delay: INTERP_DELAY });
+    this.predict.attachAll("players", { mode: "lerp", fields: ["x", "y"] });
+    this.inputHandle = this.room.input({ type: MoveInput, mode: "reliable" });
+
     const hudX = this.scale.width / 2;
     this.scoreLabelBlue = new Label(this, hudX, 6, "", "heading", "#4488ff").setOrigin(0.5, 0).setAlign("center");
     this.scoreLabelBlue.setDepth(20);
@@ -172,105 +209,101 @@ export class GameScene extends Phaser.Scene {
       // separately since it lives on the persistent `room`, not the scene.
       this.inputManager.destroy();
       this.room.onStateChange.remove(stateHandler);
+      this.predict.dispose();
       this.children.removeAll(true);
     });
   }
 
-  update(_time: number, delta: number) {
+  update(time: number) {
     if (this.room.state.phase === "gameover") return;
 
-    this.runLocalPrediction(delta);
-    this.interpolatePlayers();
+    this.ensurePrediction();
+    this.pumpInput(time);
+    this.renderPlayers();
     this.updateCarriedResources();
   }
 
-  private runLocalPrediction(delta: number) {
+  private ensurePrediction() {
     const localPlayer = this.room.state.players.get(this.room.sessionId);
-    const canPredict = this.room.state.phase === "playing" && localPlayer?.alive;
+    const canPredict = this.room.state.phase === "playing" && !!localPlayer?.alive;
+    this.predicting = canPredict;
+    if (!canPredict || !localPlayer || this.me) return;
 
-    if (!canPredict) {
-      this.tickAccumulator = 0;
-      this.pendingInputs = [];
-      this.localBody = undefined;
-      return;
-    }
+    const role = decodeRole(localPlayer.role);
+    const body = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, role);
+    readBodyFromPlayer(localPlayer, body);
+    const world = { body };
+    this.world = world;
 
-    if (!this.localBody) {
-      const role = decodeRole(localPlayer.role);
-      this.localBody = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, role);
-    }
+    this.me = this.predict.sim({
+      input: this.inputHandle,
+      world,
+      step: (ctx, w, cmd) => stepBody(w.body, this.map, cmd, ctx.dt),
+      // The server schema is the restore point: copy every physics field
+      // before replaying the inputs the server has not acked yet.
+      adopt: (w) => readBodyFromPlayer(localPlayer, w.body),
+      pose: (w) => ({ x: w.body.x, y: w.body.y }),
+      smoothMs: 65,
+    });
+  }
 
-    this.tickAccumulator += Math.min(delta, MAX_CATCHUP_MS);
-    while (this.tickAccumulator >= FIXED_DT_MS) {
-      this.tickAccumulator -= FIXED_DT_MS;
+  private pumpInput(now: number) {
+    // tick() also drives reconciliation and passive interpolation; it returns
+    // the number of fixed input steps due this frame.
+    const steps = this.predict.tick(now);
+    if (!this.predicting || !this.me || !this.world) return;
 
+    for (let i = 0; i < steps; i++) {
       const input = this.inputManager.getState();
-      this.stepOnce(input);
+      const data = this.inputHandle.data;
+      data.left = input.left;
+      data.right = input.right;
+      data.jump = input.jump;
+      data.attack = input.attack;
+      this.inputHandle.send();
 
       // Only fires the dash anim once applyInput actually accepted the dash
       // (cooldown respected) -- matches what remote players see via attackSeq.
-      if (this.localBody.dashTimer > 0) {
-        const display = this.playerDisplays.get(this.room.sessionId);
-        if (display) {
-          const prefix = animPrefix(display.team, display.role);
-          const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
-          display.wasAttacking = true;
-          if (display.sprite.anims.currentAnim?.key !== attackKey) {
-            display.sprite.play(attackKey);
-          }
-        }
-      }
-
-      const pending: PendingInput = { seq: ++this.inputSeq, ...input };
-      this.pendingInputs.push(pending);
-      this.room.send("input", pending);
+      const dashing = this.world.body.dashTimer > 0;
+      if (dashing && !this.localWasDashing) this.playLocalAttack();
+      this.localWasDashing = dashing;
     }
   }
 
-  private interpolatePlayers() {
-    const now = performance.now();
-    const renderTime = now - INTERP_DELAY;
+  private playLocalAttack() {
+    const display = this.playerDisplays.get(this.room.sessionId);
+    if (!display) return;
+    const prefix = animPrefix(display.team, display.role);
+    const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
+    display.wasAttacking = true;
+    if (display.sprite.anims.currentAnim?.key !== attackKey) {
+      display.sprite.play(attackKey);
+    }
+  }
 
+  private renderPlayers() {
     for (const [sessionId, display] of this.playerDisplays) {
-      if (sessionId === this.room.sessionId && this.localBody) {
-        display.sprite.x = this.localBody.x + display.offsetX;
-        display.sprite.y = this.localBody.y + display.offsetY;
-      } else {
-        const buf = display.buffer;
-        if (buf.length === 0) continue;
+      let x: number;
+      let y: number;
 
-        if (buf.length === 1 || renderTime <= buf[0].ts) {
-          display.sprite.x = buf[0].x + display.offsetX;
-          display.sprite.y = buf[0].y + display.offsetY;
-        } else if (renderTime >= buf[buf.length - 1].ts) {
-          const last = buf[buf.length - 1];
-          display.sprite.x = last.x + display.offsetX;
-          display.sprite.y = last.y + display.offsetY;
-        } else {
-          for (let i = 0; i < buf.length - 1; i++) {
-            const a = buf[i];
-            const b = buf[i + 1];
-            if (renderTime >= a.ts && renderTime <= b.ts) {
-              const t = (renderTime - a.ts) / (b.ts - a.ts);
-              display.sprite.x = a.x + (b.x - a.x) * t + display.offsetX;
-              display.sprite.y = a.y + (b.y - a.y) * t + display.offsetY;
-              break;
-            }
-          }
-        }
+      if (sessionId === this.room.sessionId && this.predicting && this.world) {
+        x = this.world.body.x;
+        y = this.world.body.y;
+      } else {
+        const player = this.room.state.players.get(sessionId);
+        if (!player) continue;
+        x = this.predict.value(player, "x");
+        y = this.predict.value(player, "y");
       }
+
+      display.sprite.x = x + display.offsetX;
+      display.sprite.y = y + display.offsetY;
 
       const showHitboxes = getSettings().showHitboxes;
       if (showHitboxes) {
         display.hitbox.setVisible(true);
-        if (sessionId === this.room.sessionId && this.localBody) {
-          display.hitbox.x = this.localBody.x;
-          display.hitbox.y = this.localBody.y;
-        } else if (display.buffer.length > 0) {
-          const latest = display.buffer[display.buffer.length - 1];
-          display.hitbox.x = latest.x;
-          display.hitbox.y = latest.y;
-        }
+        display.hitbox.x = x;
+        display.hitbox.y = y;
       } else {
         display.hitbox.setVisible(false);
       }
@@ -279,15 +312,8 @@ export class GameScene extends Phaser.Scene {
       if (showAttackHitboxes && display.wasAttacking) {
         // The dash-attack's hitbox is a blade zone below the body's feet,
         // not the body itself -- see GameRoom.checkDashHits.
-        const bodyX = sessionId === this.room.sessionId && this.localBody
-          ? this.localBody.x
-          : display.buffer[display.buffer.length - 1]?.x ?? 0;
-        const bodyY = sessionId === this.room.sessionId && this.localBody
-          ? this.localBody.y
-          : display.buffer[display.buffer.length - 1]?.y ?? 0;
         const roleCfg = ROLE_CONFIG[decodeRole(display.role)];
-
-        display.attackHitbox.setPosition(bodyX, bodyY + roleCfg.hitboxH);
+        display.attackHitbox.setPosition(x, y + roleCfg.hitboxH);
         display.attackHitbox.setSize(roleCfg.hitboxW, ATTACK_HITBOX_REACH);
         display.attackHitbox.setVisible(true);
       } else {
@@ -309,7 +335,6 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const now = performance.now();
     const activeIds = new Set<string>();
 
     state.players.forEach((player, sessionId) => {
@@ -335,24 +360,12 @@ export class GameScene extends Phaser.Scene {
       const isLocal = sessionId === this.room.sessionId;
 
       if (isLocal) {
-        this.reconcileLocalPlayer(player.x, player.y, player.vy, player.lastProcessedInputSeq);
         if (getSettings().showServerGhost) {
           display.serverGhost.setVisible(true);
           display.serverGhost.x = player.x;
           display.serverGhost.y = player.y;
         } else {
           display.serverGhost.setVisible(false);
-        }
-        if (!this.localBody) {
-          display.buffer.push({ x: player.x, y: player.y, ts: now });
-          while (display.buffer.length > MAX_BUFFER) {
-            display.buffer.shift();
-          }
-        }
-      } else {
-        display.buffer.push({ x: player.x, y: player.y, ts: now });
-        while (display.buffer.length > MAX_BUFFER) {
-          display.buffer.shift();
         }
       }
 
@@ -374,6 +387,12 @@ export class GameScene extends Phaser.Scene {
       display.lastHitSeq = player.hitSeq;
       display.lastAttackSeq = player.attackSeq;
 
+      const predictedLocal = isLocal && this.predicting && this.world
+        ? this.world.body
+        : null;
+      const animX = predictedLocal ? predictedLocal.x : player.x;
+      const animY = predictedLocal ? predictedLocal.y : player.y;
+
       const decision = decideAnimation({
         alive,
         wasAlive: display.wasAlive,
@@ -381,11 +400,11 @@ export class GameScene extends Phaser.Scene {
         wasAttacking: display.wasAttacking,
         hitChanged,
         attackChanged,
-        local: isLocal && this.localBody
-          ? { onGround: this.localBody.onGround, vx: this.localBody.vx, facingRight: this.localBody.facingRight }
+        local: predictedLocal
+          ? { onGround: predictedLocal.onGround, vx: predictedLocal.vx, facingRight: predictedLocal.facingRight }
           : null,
-        dx: player.x - display.lastX,
-        vy: player.vy,
+        dx: animX - display.lastX,
+        vy: predictedLocal ? predictedLocal.vy : player.vy,
         previousFacingRight: display.lastFacingRight,
       });
 
@@ -430,8 +449,8 @@ export class GameScene extends Phaser.Scene {
           break;
       }
 
-      display.lastX = player.x;
-      display.lastY = player.y;
+      display.lastX = animX;
+      display.lastY = animY;
       const finalKey = display.sprite.anims.currentAnim?.key;
       const isAttackActive = finalKey === attackKey && display.sprite.anims.isPlaying;
       display.wasAttacking = decision.wasAttacking && isAttackActive;
@@ -446,24 +465,6 @@ export class GameScene extends Phaser.Scene {
         this.playerDisplays.delete(sessionId);
       }
     }
-  }
-
-  private reconcileLocalPlayer(serverX: number, serverY: number, serverVy: number, lastProcessedSeq: number) {
-    if (!this.localBody) return;
-
-    this.pendingInputs = this.pendingInputs.filter((input) => input.seq > lastProcessedSeq);
-
-    this.localBody.x = serverX;
-    this.localBody.y = serverY;
-    this.localBody.vy = serverVy;
-
-    for (const input of this.pendingInputs) {
-      this.stepOnce(input);
-    }
-  }
-
-  private stepOnce(input: InputState) {
-    stepBody(this.localBody!, this.map, input, TICK_RATE);
   }
 
   private createPlayerDisplay(team: string, role: string, hitSeq: number, attackSeq: number): PlayerDisplay {
@@ -503,7 +504,6 @@ export class GameScene extends Phaser.Scene {
       serverGhost,
       hitbox,
       attackHitbox,
-      buffer: [],
       lastX: 0,
       lastY: 0,
       role,
