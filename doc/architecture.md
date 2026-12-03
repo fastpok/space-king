@@ -43,7 +43,14 @@ Two principles drive the design:
 space-king/
 ├── doc/                          # this documentation
 ├── scripts/
-│   ├── build-spritesheets.sh     # ImageMagick pipeline for character sheets
+│   ├── sprites/                  # procedural character sprite generator
+│   │   ├── generate.mjs          # CLI: writes every sheet + previews
+│   │   ├── rig.mjs               # skeleton, proportions, gear, drawing
+│   │   ├── poses.mjs             # parametric animation cycles
+│   │   ├── raster.mjs            # pixel raster + rim shading + outline
+│   │   ├── palettes.mjs          # human/orc palettes
+│   │   └── png.mjs               # zlib-only PNG encoder
+│   ├── build-spritesheets.sh     # legacy PixelLab importer (unused for characters)
 │   └── build-logo.sh             # regenerates the title wordmark
 ├── packages/
 │   ├── shared/src/

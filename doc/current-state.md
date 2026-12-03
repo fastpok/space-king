@@ -171,12 +171,16 @@ Missing / partial:
 
 ## 9. Art and animation — Implemented
 
-- Pixel-art characters for **King / Soldier / Worker**, for both teams, in a
-  consistent armored sci-fi direction (jetpacks, swords, a non-combatant
-  Worker silhouette).
+- Pixel-art characters for **King / Soldier / Worker** in two factions:
+  **blue = humans** (power armour, visor, steel blade) and **gold = orcs**
+  (green skin, tusks, bronze armour, cleaver).
+- All character art is generated from code — see [`doc/assets.md`](assets.md)
+  and `scripts/sprites/`. There are no hand-drawn source files: `pnpm run
+  sprites:generate` rebuilds every sheet, and a unit test checks that each PNG
+  matches its declared frame grid.
 - Five animation clips per role/team: `idle`, `walk`, `air`, `attack`,
-  `death`, stored as horizontal spritesheets. All art faces east and is
-  flipped for west movement.
+  `death` (5 frames), stored as horizontal spritesheets. All art faces east
+  and is flipped for west movement.
 - Attack sheets use a taller canvas than the other clips so the blade can
   visually extend below the feet; the extra height is accounted for by the
   sprite offset math.

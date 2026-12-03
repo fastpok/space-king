@@ -26,6 +26,16 @@ pnpm run type-check
 pnpm test
 ```
 
+## Regenerate character sprites
+```bash
+pnpm run sprites:generate
+
+# narrow to one role/team/animation while tuning the art
+node scripts/sprites/generate.mjs --role soldier --team blue --anim idle
+```
+Previews land in `screenshots/dev/` (gitignored). The pipeline is documented in
+[`doc/assets.md`](assets.md).
+
 ## Run E2E tests
 ```bash
 pnpm test:e2e          # Playwright starts server + client automatically

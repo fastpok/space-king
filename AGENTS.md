@@ -17,6 +17,7 @@ pnpm test                 # run Vitest unit tests (no shared build needed)
 pnpm run dev:server       # start Colyseus server with tsx watch
 pnpm run dev:client       # start Vite dev server on port 3000
 pnpm run dev              # start both concurrently (requires build:shared)
+pnpm run sprites:generate # regenerate every character spritesheet from code
 ```
 
 ## Stack
@@ -38,6 +39,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
   - `packages/shared/src/map.test.ts` — team bases, spawns, resource symmetry
   - `packages/server/src/rooms/match/*.test.ts` — combat, resources, victory, phase
   - `packages/client/src/anims/animationDirector.test.ts` — animation priority/facing/hit flash
+  - `packages/client/src/anims/spriteSheets.test.ts` — generated PNG grids match `characterAnims.ts`
 - Type-check with `pnpm run type-check`; full build with `pnpm run build`.
 - E2E tests use **Playwright Test** (`pnpm test:e2e`). `playwright.config.ts`
   starts the server and client automatically; suites live in `e2e/*.spec.ts`.
@@ -59,6 +61,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - `doc/current-state.md` — what the game does today, system by system.
 - `doc/architecture.md` — packages, data flow, server/client loops, invariants.
 - `doc/tasks.md` — backlog, bugs, tech debt; update it when finishing work.
+- `doc/assets.md` — procedural sprite pipeline, frame invariants, factions.
 - `doc/deploy.md`, `doc/commands.md` — deployment and command references.
 
 ## Skills

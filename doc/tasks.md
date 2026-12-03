@@ -126,12 +126,6 @@ kept only as a compressed "Done" record at the bottom.
   ready/start, pickup/delivery and reset.
   _Done when:_ `GameRoom`'s core rules are covered without a browser.
 
-- [ ] **TD-7 · P2 — Document the asset regeneration pipeline**
-  `scripts/build-spritesheets.sh` and `build-logo.sh` exist but the workflow
-  (PixelLab source IDs, ImageMagick requirements, frame sizing) is not
-  documented outside comments.
-  _Done when:_ assets can be rebuilt from a clean checkout by following docs.
-
 ## Done
 
 Compressed history. The previous stage-by-stage roadmap was removed in favor of
@@ -158,6 +152,12 @@ this file; full detail remains in git history.
 - [x] **Art and animation** — King/Soldier/Worker × both teams, five clips each,
   taller attack canvases, idempotent animation registration, pure
   `animationDirector` with tests.
+- [x] **Procedural sprite generator** — character art is generated from code
+  (`scripts/sprites/`) with no third-party tools: shapes are rasterised at half
+  resolution, shaded with rim lighting, outlined, then upscaled ×2. Humans vs
+  orcs, death trimmed to the 5 frames the pixel-art skill recommends, and PNG
+  headers are checked by a unit test. Pipeline documented in
+  [`doc/assets.md`](assets.md).
 - [x] **Map and rendering** — hand-authored symmetric arena, procedural
   tileset, native Phaser tilemap, decor and base markers.
 - [x] **UI system** — bitmap font, typography scale, theme tokens, reusable
@@ -165,7 +165,8 @@ this file; full detail remains in git history.
 - [x] **Deployment** — multi-stage Dockerfile, nginx static + proxy, host nginx
   TLS, docker compose, LAN access, production URL detection.
 - [x] **Testing** — Vitest setup with physics, roles, animation-director, map,
-  combat, resources, victory and phase-timer suites (60 tests).
+  combat, resources, victory, phase-timer and sprite-sheet suites (89 tests);
+  Playwright E2E covers the menu and the predicted-movement match flow.
 - [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
 - [x] **Bug fixes** — the rules screen no longer calls the King "tough", the
