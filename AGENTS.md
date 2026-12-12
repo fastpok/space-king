@@ -62,6 +62,9 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - `doc/tasks.md` — backlog, bugs, tech debt; update it when finishing work.
 - `doc/assets.md` — character artwork, frame invariants, factions.
 - `doc/deploy.md`, `doc/commands.md` — deployment and command references.
+- `doc/local/` — **local-only notes, gitignored** (deployment state, ports, Nginx Proxy Manager, router). See
+  `doc/local/deploy-unraid.md`. Never
+  commit this directory; shareable docs belong in `doc/`.
 
 ## Skills
 - Skills live in `.agents/skills` (OpenCode discovers this directory natively).

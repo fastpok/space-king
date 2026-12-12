@@ -28,3 +28,6 @@ playwright-report/
 screenshots/
 .opencode/skills/
 opencode.json
+
+# Local-only notes and plans
+doc/local/
