@@ -1,53 +1,38 @@
 import Phaser from "phaser";
-import { styleFor } from "../typography";
+import { Label } from "./Label";
+import { COLORS, PLATE } from "../theme";
 
-interface RoomListItemOptions {
-  color: string;
-  hoverColor: string;
-  onJoin?: () => void;
+export interface RoomInfo {
+  roomId: string;
+  clients: number;
+  maxClients: number;
+  metadata?: { phase: string; playerCount: number };
 }
 
 export class RoomListItem extends Phaser.GameObjects.Container {
-  private label: Phaser.GameObjects.Text;
-  private color: string;
-  private hoverColor: string;
-
-  constructor(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    text: string,
-    options: RoomListItemOptions,
-  ) {
-    super(scene, x, y);
-
-    this.color = options.color;
-    this.hoverColor = options.hoverColor;
-    this.label = scene.add
-      .text(0, 0, text, styleFor("body", options.color))
-      .setOrigin(0.5);
-
-    if (options.onJoin) {
-      const hit = scene.add.zone(0, 0, 360, 18);
-      hit.setInteractive({ useHandCursor: true });
-      hit.on("pointerover", () => this.label.setColor(this.hoverColor));
-      hit.on("pointerout", () => this.label.setColor(this.color));
-      hit.on("pointerdown", () => options.onJoin?.());
-      this.add(hit);
+  constructor(scene: Phaser.Scene, y: number, room: RoomInfo, join: () => void) {
+    super(scene, 452, y);
+    const phase = room.metadata?.phase ?? "lobby";
+    const count = room.metadata?.playerCount ?? room.clients;
+    const full = count >= room.maxClients;
+    const open = phase !== "gameover" && !full;
+    const bg = scene.add.rectangle(0, 0, 720, 46, PLATE.button, 0.65);
+    this.add([
+      bg,
+      new Label(scene, -340, 0, room.roomId.slice(0, 8)).setOrigin(0, 0.5),
+      new Label(scene, -108, 0, phase.toUpperCase(), "body", COLORS.secondary).setOrigin(0, 0.5),
+      new Label(scene, 116, 0, count + " / " + room.maxClients),
+      new Label(scene, 332, 0, open ? "JOIN >" : full ? "FULL" : "ENDED", "button", COLORS.gold).setOrigin(1, 0.5),
+    ]);
+    this.setSize(720, 46);
+    if (open) {
+      this.setInteractive({ useHandCursor: true });
+      this.on("pointerover", () => bg.setFillStyle(PLATE.crimson, 1));
+      this.on("pointerout", () => bg.setFillStyle(PLATE.button, 0.65));
+      this.on("pointerup", join);
+    } else {
+      this.setAlpha(0.6);
     }
-
-    this.add(this.label);
     scene.add.existing(this);
-  }
-
-  setText(text: string): this {
-    this.label.setText(text);
-    return this;
-  }
-
-  setColor(color: string): this {
-    this.color = color;
-    this.label.setColor(color);
-    return this;
   }
 }

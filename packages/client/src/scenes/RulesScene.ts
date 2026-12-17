@@ -1,12 +1,12 @@
 import Phaser from "phaser";
 import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@space-king/shared";
-import { drawMenuBackdrop } from "../ui/menuBackdrop";
-import { Button, Label, Panel, COLORS } from "../ui";
+import { menuFrame, row, section } from "../ui/menuBackdrop";
+import { Label, Panel, COLORS } from "../ui";
 
 const roles = [
-  ["king", "Fly, dive and deliver.", "Keep your crown."],
-  ["soldier", "Fly and dive.", "Protect your king."],
-  ["worker", "Jump and deliver.", "Avoid sharp objects."],
+  ["king", "Fly, dive and carry crystals.", "Stay alive to deny kills."],
+  ["soldier", "Fly and dive.", "Guard your king from above."],
+  ["worker", "Jump and carry crystals.", "Bring them home to score."],
 ] as const;
 
 export class RulesScene extends Phaser.Scene {
@@ -16,25 +16,30 @@ export class RulesScene extends Phaser.Scene {
 
   create() {
     this.children.removeAll(true);
-    drawMenuBackdrop(this);
-    const cx = this.scale.width / 2;
-    new Label(this, cx, 62, "RULES", "title");
-    new Label(this, cx, 112,
-      `Defeat the enemy king ${KING_KILLS_TO_WIN} times or bring ${RESOURCE_WIN_SCORE} crystals to your base.`, "body");
-    roles.forEach(([role, abilities, tip], i) => {
-      const x = cx + (i - 1) * 366;
-      new Panel(this, x, 292, 338, 266);
-      new Label(this, x, 200, role.toUpperCase(), "heading");
-      this.add.image(x - 60, 312, `${role}-blue-idle`).setOrigin(0.5, 1);
-      this.add.image(x + 60, 312, `${role}-gold-idle`).setOrigin(0.5, 1).setFlipX(true);
-      new Label(this, x, 350, abilities, "body");
-      new Label(this, x, 382, tip, "body", COLORS.muted);
+    menuFrame(this, "HOW TO PLAY");
+    new Panel(this, 380, 372, 632, 452);
+    section(this, 96, 190, "ROLES");
+    roles.forEach(([role, ability, tip], i) => {
+      const y = 276 + i * 116;
+      row(this, 380, y - 58, 568);
+      this.add.image(144, y, role + "-blue-idle");
+      this.add.image(244, y, role + "-gold-idle").setFlipX(true);
+      new Label(this, 316, y - 30, role.toUpperCase(), "body", COLORS.secondary).setOrigin(0, 0.5);
+      new Label(this, 316, y, ability).setOrigin(0, 0.5);
+      new Label(this, 316, y + 26, tip, "body", COLORS.muted).setOrigin(0, 0.5);
     });
-    new Label(this, cx, 478, "CONTROLS", "heading");
-    new Label(this, cx, 526, "A / D   Move       W / SPACE   Jump or hold to fly       J   Dive", "body");
-    new Label(this, cx, 564, "Strike from above. One hit is enough.", "body", COLORS.muted);
-    new Button(this, cx, 646, "BACK", {
-      onClick: () => this.scene.start("MenuScene"),
+    new Panel(this, 968, 240, 496, 188);
+    section(this, 752, 190, "WIN EITHER WAY");
+    this.add.image(786, 242, "king-gold-idle").setScale(0.6);
+    this.add.image(786, 294, "resource-gem").setDisplaySize(32, 32);
+    new Label(this, 830, 242, "Kill the enemy king " + KING_KILLS_TO_WIN + " times.").setOrigin(0, 0.5);
+    new Label(this, 830, 294, "Deliver " + RESOURCE_WIN_SCORE + " crystals.").setOrigin(0, 0.5);
+    new Panel(this, 968, 476, 496, 244);
+    section(this, 752, 394, "CONTROLS");
+    [["A / D", "Move"], ["W / SPACE", "Jump or hold to fly"], ["J", "Dive from above"]].forEach(([key, action], i) => {
+      const y = 448 + i * 50;
+      new Label(this, 812, y, key, "button", COLORS.secondary).setBackgroundColor("#272e47").setPadding(10, 6);
+      new Label(this, 902, y, action).setOrigin(0, 0.5);
     });
   }
 }

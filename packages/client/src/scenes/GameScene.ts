@@ -135,11 +135,11 @@ export class GameScene extends Phaser.Scene {
     this.predict.attachAll("players", { mode: "lerp", fields: ["x", "y"] });
     this.inputHandle = this.room.input({ type: MoveInput, mode: "reliable" });
 
-    const hudX = this.scale.width / 2;
-    this.scoreLabelBlue = new Label(this, hudX, 6, "", "heading", "#74caff").setOrigin(0.5, 0).setAlign("center");
-    this.scoreLabelBlue.setDepth(20);
-    this.scoreLabelGold = new Label(this, hudX, 32, "", "heading", COLORS.warning).setOrigin(0.5, 0).setAlign("center");
-    this.scoreLabelGold.setDepth(20);
+    const score = (x: number, color: string) =>
+      new Label(this, x, 24, "", "button", color)
+        .setBackgroundColor("#0a0b1c").setPadding(14, 8).setDepth(20);
+    this.scoreLabelBlue = score(376, COLORS.secondary);
+    this.scoreLabelGold = score(904, COLORS.gold);
 
     const stateHandler = () => {
       this.syncPlayers();
@@ -535,10 +535,10 @@ export class GameScene extends Phaser.Scene {
   private updateScoreLabel() {
     const state = this.room.state;
     this.scoreLabelBlue?.setText(
-      `BLUE   ${state.blueScore}/${KING_KILLS_TO_WIN} kills   ${state.blueResources}/${RESOURCE_WIN_SCORE} resources`
+      `BLUE   ${state.blueScore}/${KING_KILLS_TO_WIN} kills   ${state.blueResources}/${RESOURCE_WIN_SCORE} crystals`
     );
     this.scoreLabelGold?.setText(
-      `GOLD   ${state.goldScore}/${KING_KILLS_TO_WIN} kills   ${state.goldResources}/${RESOURCE_WIN_SCORE} resources`
+      `GOLD   ${state.goldScore}/${KING_KILLS_TO_WIN} kills   ${state.goldResources}/${RESOURCE_WIN_SCORE} crystals`
     );
   }
 
@@ -548,22 +548,19 @@ export class GameScene extends Phaser.Scene {
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
-    const panel = new Panel(this, cx, cy, 280, 170);
-    panel.setDepth(10);
-
-    const winCondition = this.room.state.winCondition === "economic" ? "Economic Victory" : "Military Victory";
-    const title = new Label(this, cx, cy - 48, `${winner.toUpperCase()} WINS!`, "heading", winner === "blue" ? "#4488ff" : COLORS.warning);
-    title.setDepth(11);
-
-    const subtitle = new Label(this, cx, cy - 20, winCondition, "body", COLORS.muted);
-    subtitle.setDepth(11);
-
-    const backBtn = new Button(this, cx, cy + 40, "BACK TO LOBBY", {
-      variant: "primary",
-      onClick: () => this.scene.start("LobbyScene", { room: this.room }),
-    });
-    backBtn.setDepth(11);
-
+    this.add.rectangle(cx, cy, this.scale.width, this.scale.height, 0x080a18, 0.8).setDepth(28);
+    const panel = new Panel(this, cx, cy, 652, 448).setDepth(30);
+    const color = winner === "blue" ? COLORS.secondary : COLORS.gold;
+    const condition = this.room.state.winCondition === "economic" ? "ECONOMIC VICTORY" : "MILITARY VICTORY";
+    panel.add([
+      new Label(this, 0, -170, condition, "body", COLORS.muted),
+      this.add.image(0, -60, "king-" + winner + "-idle").setScale(2),
+      new Label(this, 0, 64, winner.toUpperCase() + " WINS!", "title", color),
+      new Button(this, 0, 148, "BACK TO LOBBY", {
+        selected: true, width: 280, height: 56,
+        onClick: () => this.scene.start("LobbyScene", { room: this.room }),
+      }),
+    ]);
     this.gameOverOverlay = panel;
   }
 }

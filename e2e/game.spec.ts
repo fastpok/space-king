@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { collectConsoleErrors, enterGame, readLocalState } from "./helpers.js";
+import { collectConsoleErrors, enterGame, openMenu, readLocalState, type GameWindow } from "./helpers.js";
 
 test("creates a room, predicts movement and reconciles with the server", async ({ page }, testInfo) => {
   const errors = collectConsoleErrors(page);
@@ -50,5 +50,41 @@ test("creates a room, predicts movement and reconciles with the server", async (
     contentType: "image/png",
   });
 
+  expect(errors).toEqual([]);
+});
+
+
+test("a second player picks a role before joining a running match", async ({ page, context }) => {
+  await enterGame(page);
+  const roomId = await page.evaluate(() =>
+    (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("GameScene").room.roomId);
+  const guest = await context.newPage();
+  const errors = collectConsoleErrors(guest);
+  await openMenu(guest);
+  // Keep the target room on the first page even with other local matches running.
+  await guest.route("**/rooms", async route => {
+    const response = await route.fetch();
+    const rooms = await response.json();
+    await route.fulfill({ json: rooms.filter((room: { roomId: string }) => room.roomId === roomId) });
+  });
+  await guest.keyboard.press("Enter");
+  await guest.waitForFunction(() => {
+    const scene = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
+    return scene?.children?.list.some((item: { items?: unknown[] }) => item.items?.length);
+  });
+  await guest.mouse.click(764, 236);
+  await guest.waitForFunction(() => {
+    const { room } = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
+    return room?.state.players.get(room.sessionId)?.pending;
+  });
+  await guest.mouse.click(768, 366);
+  await guest.waitForFunction(() => {
+    const { room } = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
+    return room.state.players.get(room.sessionId)?.role === "worker";
+  });
+  await guest.mouse.click(640, 536);
+  await expect.poll(() => guest.evaluate(() =>
+    (window as unknown as GameWindow).__PHASER_GAME__.scene.isActive("GameScene"))).toBe(true);
+  await expect.poll(async () => (await readLocalState(guest)).displays).toBe(2);
   expect(errors).toEqual([]);
 });

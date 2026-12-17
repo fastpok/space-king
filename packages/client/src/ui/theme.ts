@@ -33,15 +33,15 @@ export const SPACING = {
 
 export const PLATE = {
   shadow: 0x090911,
-  steel: 0x464755,
+  steel: 0x515673,
   edge: 0x9696a2,
-  panel: 0x14151f,
-  button: 0x242631,
+  panel: 0x101221,
+  button: 0x242940,
   gold: 0xffbf42,
   shine: 0xffed97,
-  crimson: 0x971e20,
+  crimson: 0xac231b,
   highlight: 0xe74826,
   pressed: 0x65121b,
 } as const;
 
-export const MENU_BUTTON = { width: 320, height: 64, large: true } as const;
+export const MENU_BUTTON = { width: 464, height: 84, large: true } as const;

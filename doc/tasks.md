@@ -111,12 +111,6 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Bugs and tech debt
 
-- [ ] **TD-3 · P2 — Refactor `LobbyScene` layout**
-  The scene is ~500 lines with manual vertical layout math. Extract a roster
-  column component and a small layout helper.
-  _Done when:_ adding/removing a lobby control no longer requires recalculating
-  every Y offset.
-
 - [ ] **TD-5 · P2 — Server and integration tests**
   Add tests for phase transitions, ready/start, role limits, dash hits, King
   kills, resource pickup/delivery, victory, and reset. Consider a headless
@@ -138,6 +132,7 @@ this file; full detail remains in git history.
 - [x] **Netcode** — shared deterministic physics, Colyseus 0.18 native input
   buffering (`defineInput`), fixed timestep, `Predict` reconciliation and
   remote lerp interpolation.
+- [x] **TD-3 · Lobby layout** — paginated room browser, fixed roster columns, central role picker and countdown. Shared menu frame for rules, settings and lobby.
 - [x] **Menu, lobby, match flow** — room list/create/join, team and role
   selection, ready flag, countdown, game over, auto-reset to lobby.
 - [x] **Roles and combat redesign** — King/Soldier/Worker, universal jetpack
@@ -172,9 +167,9 @@ this file; full detail remains in git history.
   timers extracted to `rooms/match/*` with narrow interfaces.
 - [x] **CI** — GitHub Actions runs install, type-check, tests and the full build
   on every push/pull request, plus a Playwright E2E job.
-- [x] **E2E tests** — Playwright Test drives the canvas UI through the scene
-  manager: menu/rules smoke test and a full room → ready → start → move →
-  attack flow that asserts predicted and server positions agree.
+- [x] **E2E tests** — Playwright uses pointer and keyboard input for menus,
+  settings, room creation, ready, start and a two-player late join. Movement
+  and attack checks compare predicted and server positions.
 - [x] **Native prediction** — migrated to Colyseus 0.18 `defineInput` +
   `setFixedTimestep` on the server and `Predict` reconciler/lerp on the client;
   the custom input queue, ack field and snapshot buffers are gone.

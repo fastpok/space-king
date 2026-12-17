@@ -1,66 +1,35 @@
 import Phaser from "phaser";
-import { COLORS } from "../theme";
-import { styleFor } from "../typography";
+import { COLORS, PLATE } from "../theme";
+import { Label } from "./Label";
 
 export class ToggleRow extends Phaser.GameObjects.Container {
-  private checkText: Phaser.GameObjects.Text;
-  private labelText: Phaser.GameObjects.Text;
-  private value: boolean;
-  private onToggle?: (value: boolean) => void;
-
   constructor(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    label: string,
-    initial: boolean,
-    onToggle?: (value: boolean) => void,
+    scene: Phaser.Scene, x: number, y: number, label: string, hint: string,
+    initial: boolean, onToggle: (value: boolean) => void,
   ) {
     super(scene, x, y);
-
-    this.value = initial;
-    this.onToggle = onToggle;
-
-    const width = 316;
-    const height = 44;
-
-    this.checkText = scene.add
-      .text(width / 2, 0, this.format(initial), styleFor("body", this.checkColor(initial)))
-      .setOrigin(1, 0.5);
-    this.labelText = scene.add
-      .text(-width / 2, 0, label, styleFor("body", COLORS.text))
-      .setOrigin(0, 0.5);
-
-    const hit = scene.add.zone(0, 0, width, height);
-    hit.setInteractive({ useHandCursor: true });
-    hit.on("pointerover", () => this.highlight(true));
-    hit.on("pointerout", () => this.highlight(false));
-    hit.on("pointerdown", () => this.toggle());
-
-    this.add([this.checkText, this.labelText, hit]);
-    this.setSize(width, height);
+    const bg = scene.add.rectangle(0, 0, 688, 94, PLATE.button, 0);
+    const title = new Label(scene, -320, -14, label, "body").setOrigin(0, 0.5);
+    const description = new Label(scene, -320, 16, hint, "body", COLORS.muted).setOrigin(0, 0.5);
+    const track = scene.add.rectangle(288, 0, 64, 30, PLATE.steel);
+    const knob = scene.add.rectangle(0, 0, 22, 22, PLATE.shine);
+    const state = new Label(scene, 236, 0, "", "button").setOrigin(1, 0.5);
+    const render = (on: boolean) => {
+      state.setText(on ? "ON" : "OFF").setColor(on ? COLORS.gold : COLORS.dim);
+      track.setFillStyle(on ? PLATE.crimson : PLATE.steel);
+      knob.setX(on ? 305 : 271).setFillStyle(on ? PLATE.shine : PLATE.edge);
+    };
+    let value = initial;
+    render(value);
+    this.add([bg, title, description, track, knob, state]);
+    this.setSize(688, 94).setInteractive({ useHandCursor: true });
+    this.on("pointerover", () => bg.setAlpha(1));
+    this.on("pointerout", () => bg.setAlpha(0));
+    this.on("pointerup", () => {
+      value = !value;
+      render(value);
+      onToggle(value);
+    });
     scene.add.existing(this);
-  }
-
-  private toggle() {
-    this.value = !this.value;
-    this.checkText.setText(this.format(this.value));
-    this.checkText.setColor(this.checkColor(this.value));
-    this.onToggle?.(this.value);
-  }
-
-  private highlight(on: boolean) {
-    this.labelText.setColor(on ? COLORS.gold : COLORS.text);
-    if (!this.value) {
-      this.checkText.setColor(on ? COLORS.text : COLORS.dim);
-    }
-  }
-
-  private checkColor(on: boolean): string {
-    return on ? COLORS.primary : COLORS.dim;
-  }
-
-  private format(on: boolean): string {
-    return on ? "ON" : "OFF";
   }
 }

@@ -28,7 +28,7 @@ test("menu renders and opens the rules screen", async ({ page }, testInfo) => {
     contentType: "image/png",
   });
 
-  await page.mouse.move(640, 482);
+  await page.mouse.move(760, 472);
   await page.keyboard.press("ArrowUp");
   await page.mouse.move(100, 100);
   await page.keyboard.press("Enter");
@@ -40,10 +40,21 @@ test("menu renders and opens the rules screen", async ({ page }, testInfo) => {
     contentType: "image/png",
   });
 
-  await page.mouse.click(640, 646);
+  await page.mouse.click(156, 656);
   await expect.poll(() => isActive(page, "MenuScene")).toBe(true);
-  await page.mouse.click(640, 482);
+  // Phaser registers interactive zones at the next scene update.
+  await page.evaluate(() => new Promise<void>(resolve => {
+    const menu = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("MenuScene");
+    menu.events.once("postupdate", () => resolve());
+  }));
+  await page.mouse.click(760, 472);
   await expect.poll(() => isActive(page, "SettingsScene")).toBe(true);
   await expect.poll(() => isActive(page, "LobbyScene")).toBe(false);
+  await page.mouse.click(1120, 216);
+  await expect.poll(() => page.evaluate(() =>
+    (window as unknown as GameWindow).__PHASER_GAME__.scene.isActive("FpsScene"))).toBe(true);
+  await page.mouse.click(1120, 216);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => isActive(page, "MenuScene")).toBe(true);
   expect(errors).toEqual([]);
 });

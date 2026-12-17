@@ -20,7 +20,8 @@ export class BootScene extends Phaser.Scene {
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;
 
-    new Label(this, cx, cy, "Connecting to server...", "body", COLORS.muted);
+    this.add.image(cx, cy - 84, "ui-logo");
+    const status = new Label(this, cx, cy + 44, "CONNECTING...", "heading");
 
     try {
       // In dev the client runs on Vite (3000) and talks to Colyseus directly,
@@ -35,11 +36,9 @@ export class BootScene extends Phaser.Scene {
       const client = new Client(url);
       this.scene.start("LobbyScene", { client });
     } catch {
-      new Label(this, cx, cy + 24, "Could not connect. Retrying...", "body", COLORS.danger);
+      status.setText("Retrying connection...").setColor(COLORS.danger);
 
-      setTimeout(() => {
-        this.scene.restart();
-      }, 3000);
+      this.time.delayedCall(3000, () => this.scene.restart());
     }
   }
 }

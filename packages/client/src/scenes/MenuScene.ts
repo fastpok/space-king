@@ -50,13 +50,13 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start(scene);
     };
     const buttons = actions.map(({ label, scene }, i) => {
-      const y = 330 + i * (MENU_BUTTON.height + SPACING.buttonGap);
-      return new Button(this, cx, y, label, {
-        ...MENU_BUTTON,
+      const x = i === 0 ? cx : cx + (i === 1 ? -1 : 1) * (MENU_BUTTON.width + SPACING.sectionGap) / 4;
+      return new Button(this, x, i === 0 ? 378 : 472, label, {
+        ...(i === 0 ? MENU_BUTTON : { width: 224, height: 64, large: true }),
         variant: "secondary",
         onFocus: () => focus(i),
         onClick: () => activate(scene),
-      }).setName(label);
+      });
     });
 
     function focus(index: number) {
@@ -65,13 +65,17 @@ export class MenuScene extends Phaser.Scene {
     }
     focus(0);
     const navigate = (event: KeyboardEvent) => {
-      if (event.key === "ArrowDown") focus((selected + 1) % actions.length);
-      if (event.key === "ArrowUp") focus((selected + actions.length - 1) % actions.length);
+      if (event.key === "ArrowDown" || event.key === "ArrowRight") focus((selected + 1) % actions.length);
+      if (event.key === "ArrowUp" || event.key === "ArrowLeft") focus((selected + actions.length - 1) % actions.length);
       if (event.key === "Enter" && !event.repeat) activate(actions[selected].scene);
     };
     window.addEventListener("keydown", navigate);
     this.events.once("shutdown", () => window.removeEventListener("keydown", navigate));
-    new Label(this, cx, 660, "UP / DOWN    •    ENTER TO SELECT", "body", COLORS.text)
-      .setBackgroundColor("#090911").setPadding(16, 8);
+    this.add.rectangle(cx, 690, width, 60, 0x080914, 0.94);
+    this.add.rectangle(cx, 660, width, 2, 0x595c70);
+    new Label(this, cx - 174, 690, "ARROWS", "button", COLORS.gold);
+    new Label(this, cx - 56, 690, "Navigate");
+    new Label(this, cx + 82, 690, "ENTER", "button", COLORS.gold);
+    new Label(this, cx + 184, 690, "Select");
   }
 }

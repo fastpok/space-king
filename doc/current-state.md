@@ -108,7 +108,7 @@ Blue and gold cargo terminals mark the delivery zones at the edges of the floor.
 - The lobby lists rooms from `GET /rooms` (proxied by Vite in dev, nginx in
   production). Players can refresh, create a room, or join one.
 - Max room size is 8. On join, the server auto-assigns the smaller team.
-- In the lobby, players can switch team, switch role, and ready up.
+- The browser shows six rooms per page. Inside a room, two rosters flank the team and role controls. Players can switch teams, pick a portrait and ready up.
 - Any player can press **Start Game**; the countdown begins immediately.
   **Ready state is currently cosmetic — starting does not require all players
   to be ready.**
@@ -152,11 +152,11 @@ top of a custom font and shared pixel-art panels.
 
 Implemented:
 
-- Menu with Play / Rules / Settings, pointer controls and Up / Down / Enter navigation.
-- Rules screen generated from shared win-condition constants.
+- Menu with Play / Rules / Settings, pointer controls and arrow key / Enter navigation.
+- Rules pair role portraits with win conditions and controls. Escape returns to the menu.
 - Settings persisted to `localStorage`: FPS counter, server ghost, body
   hitboxes, attack hitboxes.
-- In-game HUD: team kill/resource progress as `X/Y` labels at the top center.
+- In-game HUD: team kill/resource progress in two team-coloured readouts above the arena.
 - Game-over panel showing winner and win condition; auto-return to lobby after
   five seconds and a manual "Back to lobby" button.
 
@@ -213,14 +213,14 @@ Details: [deploy.md](./deploy.md).
 
 - **Vitest** runs from the repo root (`pnpm test`) over
   `packages/*/src/**/*.test.ts`.
-- Three suites exist:
+- Unit suites include:
   - `physics.test.ts` — gravity, flight, Worker jump, dash gating/landing,
     ground collision, `stepBody`.
   - `roles.test.ts` — role decoding and capability flags.
   - `animationDirector.test.ts` — animation priority, facing, hit flash,
     death transition.
-- No tests cover `GameRoom` (match flow, combat, resources, victory), the
-  lobby, or rendering. No end-to-end/browser tests and no CI.
+- Playwright drives menu navigation, settings, room creation, movement and a
+  second player joining a running match through the role picker.
 
 ## 15. Summary of known gaps
 

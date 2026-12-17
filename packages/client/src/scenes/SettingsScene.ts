@@ -1,7 +1,14 @@
 import Phaser from "phaser";
-import { drawMenuBackdrop } from "../ui/menuBackdrop";
+import { menuFrame, row, section } from "../ui/menuBackdrop";
 import { getSettings, setSetting, type GameSettings } from "../settings";
-import { Button, Label, Panel, ToggleRow } from "../ui";
+import { Label, Panel, ToggleRow, COLORS } from "../ui";
+
+const rows: [keyof GameSettings, string, string][] = [
+  ["showFps", "FPS COUNTER", "Show frames per second."],
+  ["showServerGhost", "SERVER GHOST", "Compare your position with the server."],
+  ["showHitboxes", "BODY HITBOXES", "Outline player collision boxes."],
+  ["showAttackHitboxes", "ATTACK HITBOXES", "Show the reach of a dive."],
+];
 
 export class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -9,45 +16,24 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create() {
-    // Re-entering this scene previously leaked every Label/ToggleRow/Button
-    // from the last run -- same bug as GameScene's.
     this.children.removeAll(true);
-    drawMenuBackdrop(this);
+    menuFrame(this, "SETTINGS");
+    new Panel(this, 264, 372, 400, 452);
+    section(this, 100, 194, "FIELD TOOLS");
+    this.add.image(264, 350, "soldier-blue-idle").setScale(3);
+    new Label(this, 264, 508, "Local overlays only.");
+    new Label(this, 264, 542, "Saved on this device.", "body", COLORS.muted);
 
-    const cx = this.scale.width / 2;
-
-    new Label(this, cx, 124, "SETTINGS", "title");
-
-    const settings = getSettings();
-
-    const rows: { key: keyof GameSettings; label: string }[] = [
-      { key: "showFps", label: "FPS Counter" },
-      { key: "showServerGhost", label: "Server Ghost" },
-      { key: "showHitboxes", label: "Hitboxes" },
-      { key: "showAttackHitboxes", label: "Attack Hitboxes" },
-    ];
-
-    new Panel(this, cx, 330, 416, 268);
-    const rowY = 252;
-    const rowGap = 52;
-
-    rows.forEach(({ key, label }, i) => {
-      new ToggleRow(this, cx, rowY + i * rowGap, label, settings[key], (value) => {
+    new Panel(this, 852, 372, 728, 452);
+    rows.forEach(([key, label, hint], i) => {
+      const y = 216 + i * 104;
+      if (i) row(this, 852, y - 52, 640);
+      new ToggleRow(this, 852, y, label, hint, getSettings()[key], (value) => {
         setSetting(key, value);
-
-        if (key === "showFps") {
-          if (value) {
-            if (!this.scene.isActive("FpsScene")) this.scene.launch("FpsScene");
-          } else {
-            this.scene.stop("FpsScene");
-          }
-        }
+        if (key !== "showFps") return;
+        if (value) this.scene.launch("FpsScene");
+        else this.scene.stop("FpsScene");
       });
-    });
-
-    new Button(this, cx, 540, "BACK", {
-      variant: "primary",
-      onClick: () => this.scene.start("MenuScene"),
     });
   }
 }

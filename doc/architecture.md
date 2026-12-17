@@ -239,12 +239,12 @@ animations, creates the Colyseus `Client`, and chooses the URL:
 
 ### 5.2 LobbyScene
 
-Fetches `GET /rooms`, creates/joins rooms, and renders both the room browser
+Uses `RoomBrowser` to fetch and paginate `GET /rooms`, manages room connections
 and the in-room UI. After joining it waits for the first `onStateChange` before
 deciding whether this is a late join (schema defaults would otherwise always
 look like `lobby`). It sends `selectTeam`, `selectRole`, `ready`, `startGame`,
-or `confirmJoin`; on `playing` it hands the room to `GameScene`. Roster layout
-is recomputed from label heights each refresh.
+or `confirmJoin`. On `playing` it hands the room to `GameScene`. Two fixed roster
+columns flank a central team and role picker. The countdown replaces the picker.
 
 ### 5.3 GameScene
 
@@ -386,10 +386,8 @@ See [deploy.md](./deploy.md) for the full production and LAN setup.
 
 ## 9. Known architectural limitations
 
-- `LobbyScene` contains a lot of manual layout math and would benefit from a
-  small layout helper or component split.
 - `PlayerSchema` defaults (`hp = 3`) no longer match the 1 HP design.
 - No reconnect/resume, no spectator mode, no server-side bot framework.
-- Playwright covers the menu and a single-client match. Multiplayer behaviour still needs integration coverage.
+- Playwright covers the menu, prediction and a two-client late join. Multiplayer combat still needs integration coverage.
 
 These are tracked as actionable items in [tasks.md](./tasks.md).

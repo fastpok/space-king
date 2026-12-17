@@ -43,9 +43,7 @@ export async function openMenu(page: Page): Promise<void> {
     .toBe(true);
 }
 
-// Drives the Phaser UI through its public scene manager. The game is a single
-// canvas, so DOM locators are not available; these are the same calls the menu
-// buttons make.
+// Use real canvas clicks so layout and interaction regressions fail the match test.
 export async function enterGame(page: Page): Promise<void> {
   await openMenu(page);
 
@@ -58,10 +56,7 @@ export async function enterGame(page: Page): Promise<void> {
     )
     .toBe(true);
 
-  await page.evaluate(async () => {
-    const lobby = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
-    await lobby.createRoom();
-  });
+  await page.mouse.click(1040, 528);
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -71,11 +66,12 @@ export async function enterGame(page: Page): Promise<void> {
     )
     .toBe(true);
 
-  await page.evaluate(() => {
-    const lobby = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
-    lobby.room.send("ready", { ready: true });
-    lobby.room.send("startGame");
+  await page.mouse.click(536, 536);
+  await page.waitForFunction(() => {
+    const { room } = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
+    return room.state.players.get(room.sessionId)?.ready;
   });
+  await page.mouse.click(726, 536);
 
   await expect
     .poll(

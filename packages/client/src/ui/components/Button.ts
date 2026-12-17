@@ -16,6 +16,7 @@ interface ButtonOptions {
   width?: number;
   height?: number;
   large?: boolean;
+  selected?: boolean;
   onFocus?: () => void;
   onClick?: () => void;
 }
@@ -24,9 +25,10 @@ export class Button extends Phaser.GameObjects.Container {
   private bg: Phaser.GameObjects.Graphics;
   private label: Phaser.GameObjects.Text;
   private hit: Phaser.GameObjects.Zone;
+  private selected = false;
   private disabled = false;
   private buttonState: "normal" | "hover" | "pressed" = "normal";
-  private baseColor: string;
+  private readonly baseColor: string;
 
   constructor(
     scene: Phaser.Scene,
@@ -44,7 +46,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.bg = scene.add.graphics();
     drawPlate(this.bg, width, height, "normal");
     this.label = scene.add
-      .text(0, 0, text, styleFor(options.large ? "heading" : "button", this.baseColor))
+      .text(0, 0, text, styleFor(height >= 80 ? "title" : options.large ? "heading" : "button", this.baseColor))
       .setOrigin(0.5);
     this.hit = scene.add.zone(0, 0, width, height);
     this.hit.setInteractive({ useHandCursor: true });
@@ -65,16 +67,12 @@ export class Button extends Phaser.GameObjects.Container {
     this.add([this.bg, this.label, this.hit]);
     this.setSize(width, height);
     scene.add.existing(this);
+    this.setName(text);
+    this.setSelected(options.selected ?? false);
   }
 
   setLabel(text: string): this {
     this.label.setText(text);
-    return this;
-  }
-
-  setColor(color: string): this {
-    this.baseColor = color;
-    if (!this.disabled && this.buttonState === "normal") this.label.setColor(color);
     return this;
   }
 
@@ -93,6 +91,13 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  setSelected(selected: boolean) {
+    if (this.selected === selected) return this;
+    this.selected = selected;
+    this.applyState(this.buttonState);
+    return this;
+  }
+
   setFocused(focused: boolean) {
     this.applyState(focused ? "hover" : "normal");
   }
@@ -100,8 +105,9 @@ export class Button extends Phaser.GameObjects.Container {
   private applyState(state: "normal" | "hover" | "pressed") {
     if (this.disabled && state !== "normal") return;
     this.buttonState = state;
-    drawPlate(this.bg, this.width, this.height, state);
-    this.label.setColor(state === "normal" ? this.baseColor : COLORS.text);
+    const face = this.selected && state === "normal" ? "selected" : state;
+    drawPlate(this.bg, this.width, this.height, face);
+    this.label.setColor(this.disabled ? COLORS.dim : face === "normal" ? this.baseColor : COLORS.text);
     this.label.setY(state === "pressed" ? 2 : 0);
   }
 }
