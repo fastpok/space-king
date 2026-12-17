@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawButtonPlate } from "../buttonPlate";
+import { drawPlate } from "../buttonPlate";
 
 export class Panel extends Phaser.GameObjects.Container {
   constructor(
@@ -12,7 +12,7 @@ export class Panel extends Phaser.GameObjects.Container {
     super(scene, x, y);
 
     const bg = scene.add.graphics();
-    drawButtonPlate(bg, width, height, false);
+    drawPlate(bg, width, height, "panel");
     this.add(bg);
     this.setSize(width, height);
     scene.add.existing(this);

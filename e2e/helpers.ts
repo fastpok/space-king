@@ -37,7 +37,7 @@ export async function openMenu(page: Page): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(() =>
-        Boolean((window as unknown as GameWindow).__PHASER_GAME__?.scene.isActive("MenuScene")),
+        Boolean((window as unknown as GameWindow).__PHASER_GAME__?.scene.getScene("MenuScene")?.children?.getByName("PLAY")),
       ),
     )
     .toBe(true);
@@ -49,10 +49,7 @@ export async function openMenu(page: Page): Promise<void> {
 export async function enterGame(page: Page): Promise<void> {
   await openMenu(page);
 
-  await page.evaluate(() => {
-    const game = (window as unknown as GameWindow).__PHASER_GAME__;
-    game.scene.getScene("MenuScene").scene.start("BootScene");
-  });
+  await page.keyboard.press("Enter");
   await expect
     .poll(() =>
       page.evaluate(() =>

@@ -18,14 +18,19 @@ test("menu renders and opens the rules screen", async ({ page }, testInfo) => {
   await page.waitForFunction(() => {
     const game = (window as unknown as GameWindow).__PHASER_GAME__;
     const items = game.scene.getScene("MenuScene").children.list;
-    return items.filter((item: { texture?: { key: string } }) => item.texture?.key.endsWith("-idle")).length === 6;
+    return ["ui-poster", "ui-logo"].every((key) =>
+      items.some((item: { texture?: { key: string } }) => item.texture?.key === key))
+      && ["PLAY", "RULES", "SETTINGS"].every((name) =>
+        items.some((item: { name: string }) => item.name === name));
   });
-  await testInfo.attach("shipyard-menu", {
+  await testInfo.attach("title-screen", {
     body: await page.screenshot(),
     contentType: "image/png",
   });
 
-  await page.keyboard.press("ArrowDown");
+  await page.mouse.move(640, 482);
+  await page.keyboard.press("ArrowUp");
+  await page.mouse.move(100, 100);
   await page.keyboard.press("Enter");
 
   await expect.poll(() => isActive(page, "RulesScene")).toBe(true);

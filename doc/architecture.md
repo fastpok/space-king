@@ -231,7 +231,7 @@ MenuScene ──PLAY──▶ BootScene ──connected──▶ LobbyScene ─�
    └────BACK────────────┴──gameover/lobby────────┘◀──────────────────────┘
 ```
 
-`MenuScene` loads the arena, logo and idle strips. `BootScene` loads the remaining strips, registers
+`MenuScene` loads the arena, menu poster, logo and idle strips. `BootScene` loads the remaining strips, registers
 animations, creates the Colyseus `Client`, and chooses the URL:
 
 - dev: `ws://<hostname>:2567` (direct)

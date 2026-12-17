@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawSky } from "../render/arena";
+import { drawMenuBackdrop } from "../ui/menuBackdrop";
 import { Client } from "@colyseus/sdk";
 import { loadCharacterAssets, createCharacterAnimations } from "../anims/index";
 import { Label, COLORS } from "../ui";
@@ -15,7 +15,7 @@ export class BootScene extends Phaser.Scene {
 
   async create() {
     createCharacterAnimations(this);
-    drawSky(this, 0.7);
+    drawMenuBackdrop(this);
 
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;

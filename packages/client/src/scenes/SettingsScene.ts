@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawSky } from "../render/arena";
+import { drawMenuBackdrop } from "../ui/menuBackdrop";
 import { getSettings, setSetting, type GameSettings } from "../settings";
 import { Button, Label, Panel, ToggleRow } from "../ui";
 
@@ -12,7 +12,7 @@ export class SettingsScene extends Phaser.Scene {
     // Re-entering this scene previously leaked every Label/ToggleRow/Button
     // from the last run -- same bug as GameScene's.
     this.children.removeAll(true);
-    drawSky(this, 0.7);
+    drawMenuBackdrop(this);
 
     const cx = this.scale.width / 2;
 

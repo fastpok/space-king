@@ -152,7 +152,7 @@ this file; full detail remains in git history.
 - [x] **Visual cleanup** — removed superseded textures and checked that each of the 28 animation strips has a unique key and path.
 - [x] **Art and animation** — six ImageGen pose sheets, 28 animation strips and frame grid checks. Retired the JS generator and legacy shell scripts.
 - [x] **Orbital Shipyard** — four mirrored tiers, worker traversal tests and two team cargo terminals.
-- [x] **Menu** — shared character artwork, role cards, keyboard navigation and pointer tests.
+- [x] **Menu** — monochrome pixel poster, gold logo, shared controls, role cards, keyboard navigation and pointer tests.
 - [x] **UI system** — bitmap font, typography scale, theme tokens, reusable
   components, restyled menu/lobby/settings/rules, FPS overlay, debug toggles.
 - [x] **Deployment** — multi-stage Dockerfile, nginx static + proxy, host nginx

@@ -31,7 +31,10 @@ runtime assets. No art generation step is needed to build the game.
 ## Screens
 
 Phaser renders a 1280×720 world, fitting the browser with its aspect ratio
-preserved. Rules and matches use the native sprites. The main menu shows
-the same idle textures at 2×. The sky uses a 640×360 background scaled 2×.
+preserved. Rules and matches use the native sprites. The title screen uses a
+640×360 monochrome poster and a transparent 384×128 logo from
+`public/assets/ui`, both scaled 2×. Secondary screens dim the poster.
+See the [ImageGen prompts](../art/menu-prompts.md) for the source direction.
+The arena sky uses a separate 640×360 background scaled 2×.
 The two cargo terminals, crystal and steel girder live in `public/assets/decor`.
 Shared dock rectangles drive collision and visible platform bounds.

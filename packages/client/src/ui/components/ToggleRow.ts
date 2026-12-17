@@ -21,14 +21,14 @@ export class ToggleRow extends Phaser.GameObjects.Container {
     this.value = initial;
     this.onToggle = onToggle;
 
-    const width = 220;
-    const height = 28;
+    const width = 316;
+    const height = 44;
 
     this.checkText = scene.add
-      .text(-width / 2 + 8, 0, this.format(initial), styleFor("body", this.checkColor(initial)))
-      .setOrigin(0, 0.5);
+      .text(width / 2, 0, this.format(initial), styleFor("body", this.checkColor(initial)))
+      .setOrigin(1, 0.5);
     this.labelText = scene.add
-      .text(-width / 2 + 40, 0, label, styleFor("body", COLORS.text))
+      .text(-width / 2, 0, label, styleFor("body", COLORS.text))
       .setOrigin(0, 0.5);
 
     const hit = scene.add.zone(0, 0, width, height);
@@ -61,6 +61,6 @@ export class ToggleRow extends Phaser.GameObjects.Container {
   }
 
   private format(on: boolean): string {
-    return on ? "[X]" : "[ ]";
+    return on ? "ON" : "OFF";
   }
 }

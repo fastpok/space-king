@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@space-king/shared";
-import { drawSky } from "../render/arena";
+import { drawMenuBackdrop } from "../ui/menuBackdrop";
 import { Button, Label, Panel, COLORS } from "../ui";
 
 const roles = [
@@ -16,7 +16,7 @@ export class RulesScene extends Phaser.Scene {
 
   create() {
     this.children.removeAll(true);
-    drawSky(this, 0.7);
+    drawMenuBackdrop(this);
     const cx = this.scale.width / 2;
     new Label(this, cx, 62, "RULES", "title");
     new Label(this, cx, 112,

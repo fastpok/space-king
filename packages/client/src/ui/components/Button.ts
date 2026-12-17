@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawButtonPlate } from "../buttonPlate";
+import { drawPlate } from "../buttonPlate";
 import { BUTTON_SIZE, COLORS } from "../theme";
 import { styleFor } from "../typography";
 
@@ -14,6 +14,9 @@ const VARIANT_COLORS: Record<ButtonVariant, string> = {
 interface ButtonOptions {
   variant?: ButtonVariant;
   width?: number;
+  height?: number;
+  large?: boolean;
+  onFocus?: () => void;
   onClick?: () => void;
 }
 
@@ -35,19 +38,23 @@ export class Button extends Phaser.GameObjects.Container {
     super(scene, x, y);
 
     const width = options.width ?? BUTTON_SIZE.width;
-    const height = BUTTON_SIZE.height;
+    const height = options.height ?? BUTTON_SIZE.height;
     this.baseColor = VARIANT_COLORS[options.variant ?? "primary"];
 
     this.bg = scene.add.graphics();
-    drawButtonPlate(this.bg, width, height, false);
+    drawPlate(this.bg, width, height, "normal");
     this.label = scene.add
-      .text(0, 0, text, styleFor("button", this.baseColor))
+      .text(0, 0, text, styleFor(options.large ? "heading" : "button", this.baseColor))
       .setOrigin(0.5);
     this.hit = scene.add.zone(0, 0, width, height);
     this.hit.setInteractive({ useHandCursor: true });
 
-    this.hit.on("pointerover", () => this.applyState("hover"));
-    this.hit.on("pointerout", () => this.applyState("normal"));
+    this.hit.on("pointerover", options.onFocus ?? (() => this.setFocused(true)));
+    this.hit.on("pointerout", () => {
+      // Keyboard navigation may already have moved focus to another button.
+      if (!options.onFocus) this.setFocused(false);
+      else if (this.buttonState === "pressed") this.setFocused(true);
+    });
     this.hit.on("pointerdown", () => this.applyState("pressed"));
     this.hit.on("pointerup", () => {
       if (this.disabled) return;
@@ -86,17 +93,15 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  setFocused(focused: boolean) {
+    this.applyState(focused ? "hover" : "normal");
+  }
+
   private applyState(state: "normal" | "hover" | "pressed") {
     if (this.disabled && state !== "normal") return;
     this.buttonState = state;
-    if (state === "normal") {
-      drawButtonPlate(this.bg, this.width, this.height, false);
-      this.label.setColor(this.baseColor);
-      this.label.setY(0);
-    } else {
-      drawButtonPlate(this.bg, this.width, this.height, true);
-      this.label.setColor("#211533");
-      this.label.setY(state === "pressed" ? 1 : 0);
-    }
+    drawPlate(this.bg, this.width, this.height, state);
+    this.label.setColor(state === "normal" ? this.baseColor : COLORS.text);
+    this.label.setY(state === "pressed" ? 2 : 0);
   }
 }

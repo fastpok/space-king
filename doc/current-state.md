@@ -169,7 +169,7 @@ Missing / partial:
 
 ## 9. Art and animation — Implemented
 
-- Both teams have a King, Soldier and Worker. The menu and rules reuse
+- Both teams have a King, Soldier and Worker. The rules screen reuses
   the idle frames from the match. See the [art guide](assets.md) for all
   28 animation strips. Workers have no attack clip.
 - Attack sheets use a taller canvas than the other clips so the blade can

@@ -1,16 +1,12 @@
 import Phaser from "phaser";
-import { drawButtonPlate } from "../ui/buttonPlate";
+import { drawMenuBackdrop } from "../ui/menuBackdrop";
 import { getSettings } from "../settings";
 import { KING_ANIM_SHEETS, SOLDIER_ANIM_SHEETS, WORKER_ANIM_SHEETS } from "../anims/characterAnims";
-import { drawSky, loadArena } from "../render/arena";
-import { Label, ensureFontsLoaded } from "../ui";
+import { loadArena } from "../render/arena";
+import { Button, Label, COLORS, MENU_BUTTON, SPACING, ensureFontsLoaded } from "../ui";
 
 const teams = ["blue", "gold"] as const;
-const cast = [
-  { sheets: WORKER_ANIM_SHEETS, x: 68, y: 550 },
-  { sheets: SOLDIER_ANIM_SHEETS, x: 178, y: 550 },
-  { sheets: KING_ANIM_SHEETS, x: 358, y: 518 },
-];
+const cast = [WORKER_ANIM_SHEETS, SOLDIER_ANIM_SHEETS, KING_ANIM_SHEETS];
 const actions = [
   { label: "PLAY", scene: "BootScene" },
   { label: "RULES", scene: "RulesScene" },
@@ -25,11 +21,12 @@ export class MenuScene extends Phaser.Scene {
   preload() {
     loadArena(this);
     for (const team of teams) {
-      for (const { sheets } of cast) {
+      for (const sheets of cast) {
         const { key, path, frameW, frameH } = sheets[team].idle;
         if (!this.textures.exists(key)) this.load.spritesheet(key, path, { frameWidth: frameW, frameHeight: frameH });
       }
     }
+    if (!this.textures.exists("ui-poster")) this.load.image("ui-poster", "assets/ui/poster.png");
     if (!this.textures.exists("ui-logo")) this.load.image("ui-logo", "assets/ui/logo.png");
   }
 
@@ -44,21 +41,7 @@ export class MenuScene extends Phaser.Scene {
   private buildMenu() {
     const { width } = this.scale;
     const cx = width / 2;
-    drawSky(this);
-    this.add.image(cx, 120, "ui-logo").setScale(2);
-    new Label(this, cx, 216, "TWO KINGS. ONE PARKING SPOT.", "body", "#ffe5ad");
-
-    for (const team of teams) {
-      const flip = team === "gold";
-      const side = (x: number) => flip ? width - x : x;
-      this.add.image(side(128), 548, "girder").setOrigin(0.5, 0).setDisplaySize(256, 48);
-      this.add.image(side(360), 516, "girder").setOrigin(0.5, 0).setDisplaySize(208, 40);
-      for (const { sheets, x, y } of cast) {
-        this.add.image(side(x), y, sheets[team].idle.key, 0)
-          .setOrigin(0.5, 1).setScale(2).setFlipX(flip);
-      }
-    }
-
+    drawMenuBackdrop(this, true);
     let selected = 0;
     let leaving = false;
     const activate = (scene: string) => {
@@ -67,29 +50,18 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start(scene);
     };
     const buttons = actions.map(({ label, scene }, i) => {
-      const y = 330 + i * 76;
-      const panel = this.add.graphics({ x: cx, y });
-      const text = new Label(this, cx, y - 2, label, "heading");
-      const zone = this.add.zone(cx, y, 288, 64).setInteractive({ useHandCursor: true });
-      zone.on("pointerover", () => focus(i));
-      zone.on("pointerup", () => activate(scene));
-      return { panel, text };
+      const y = 330 + i * (MENU_BUTTON.height + SPACING.buttonGap);
+      return new Button(this, cx, y, label, {
+        ...MENU_BUTTON,
+        variant: "secondary",
+        onFocus: () => focus(i),
+        onClick: () => activate(scene),
+      }).setName(label);
     });
 
     function focus(index: number) {
       selected = index;
-      buttons.forEach(({ panel, text }, i) => {
-        const active = i === selected;
-        drawButtonPlate(panel, 288, 64, active);
-        if (active) {
-          for (const sign of [-1, 1]) {
-            for (let k = 0; k < 3; k++) {
-              panel.fillStyle(0xffdc65).fillRect(sign * (164 - 4 * k) - 2, -10 + k * 4, 4, 20 - k * 8);
-            }
-          }
-        }
-        text.setColor(active ? "#211533" : "#e3efff");
-      });
+      buttons.forEach((button, i) => button.setFocused(i === selected));
     }
     focus(0);
     const navigate = (event: KeyboardEvent) => {
@@ -99,6 +71,7 @@ export class MenuScene extends Phaser.Scene {
     };
     window.addEventListener("keydown", navigate);
     this.events.once("shutdown", () => window.removeEventListener("keydown", navigate));
-    new Label(this, cx, 660, "UP / DOWN   •   ENTER TO SELECT", "body", "#c5d6ff");
+    new Label(this, cx, 660, "UP / DOWN    •    ENTER TO SELECT", "body", COLORS.text)
+      .setBackgroundColor("#090911").setPadding(16, 8);
   }
 }

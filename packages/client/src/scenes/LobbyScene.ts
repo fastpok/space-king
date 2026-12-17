@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { drawSky } from "../render/arena";
+import { drawMenuBackdrop } from "../ui/menuBackdrop";
 import { Client, type Room } from "@colyseus/sdk";
 import { GameRoomState } from "@space-king/shared";
 import { Button, Label, RoomListItem, COLORS, BUTTON_SIZE, SPACING } from "../ui";
@@ -80,7 +80,7 @@ export class LobbyScene extends Phaser.Scene {
     // previously leaked every Label/Button from the last run -- same class of
     // bug as GameScene's, see its create() for the full explanation.
     this.children.removeAll(true);
-    drawSky(this, 0.7);
+    drawMenuBackdrop(this);
 
     this.roomListItems = [];
     this.readyBtn = undefined;
