@@ -42,16 +42,7 @@ Two principles drive the design:
 ```
 space-king/
 ├── doc/                          # this documentation
-├── scripts/
-│   ├── sprites/                  # procedural character sprite generator
-│   │   ├── generate.mjs          # CLI: writes every sheet + previews
-│   │   ├── rig.mjs               # skeleton, proportions, gear, drawing
-│   │   ├── poses.mjs             # parametric animation cycles
-│   │   ├── raster.mjs            # pixel raster + rim shading + outline
-│   │   ├── palettes.mjs          # human/orc palettes
-│   │   └── png.mjs               # zlib-only PNG encoder
-│   ├── build-spritesheets.sh     # legacy PixelLab importer (unused for characters)
-│   └── build-logo.sh             # regenerates the title wordmark
+├── art/                          # ImageGen pose sheets for the six characters
 ├── packages/
 │   ├── shared/src/
 │   │   ├── index.ts              # barrel export
@@ -78,7 +69,7 @@ space-king/
 │           │   ├── animationDirector.test.ts
 │           │   └── index.ts               # loading + registration
 │           ├── input/InputManager.ts
-│           ├── render/TilesetGenerator.ts
+│           ├── render/arena.ts
 │           ├── scenes/           # Menu, Boot, Lobby, Game, Fps, Settings, Rules
 │           └── ui/               # theme, typography, reusable components
 ├── Dockerfile
@@ -150,12 +141,9 @@ Simulation is split for testability:
 
 The level is a list of symmetric rectangles (`LEVEL_RECTS`) turned into a tile
 grid (`LEVEL_MAP`) and then into a collision-friendly `MapData` with
-`isSolid(col, row)`. Tile GIDs are assigned for rendering (grass cap, dirt
-variants). `FLOOR_TOP_Y` is exported so resource/base logic can anchor to the
-actual floor after map changes.
-
-Resource spawn points are currently **not** here — they live in `GameRoom`
-(see tech debt in [tasks.md](./tasks.md)).
+`isSolid(col, row)`. The client draws the same dock rectangles using girder sprites.
+`FLOOR_TOP_Y`, `TEAM_BASES` and `RESOURCE_SPAWNS` keep collision,
+deliveries and artwork aligned.
 
 ## 4. Server package
 
@@ -243,7 +231,7 @@ MenuScene ──PLAY──▶ BootScene ──connected──▶ LobbyScene ─�
    └────BACK────────────┴──gameover/lobby────────┘◀──────────────────────┘
 ```
 
-`BootScene` loads every character spritesheet plus decor/UI assets, registers
+`MenuScene` loads the arena, logo and idle strips. `BootScene` loads the remaining strips, registers
 animations, creates the Colyseus `Client`, and chooses the URL:
 
 - dev: `ws://<hostname>:2567` (direct)
@@ -262,7 +250,7 @@ is recomputed from label heights each refresh.
 
 The largest client file; responsibilities:
 
-- Build the procedural tileset + Phaser tilemap, sky, decor, base markers.
+- Render the shipyard background, mirrored docks, floor and cargo terminals.
 - Create one `PlayerDisplay` per visible player: sprite, server ghost,
   body hitbox, attack hitbox, animation bookkeeping.
 - **Local prediction** — `Predict.SimReconciler` over the local `EntityBody`;
@@ -304,7 +292,7 @@ Russian layout equivalents, plus J/О for attack.
 
 ### 5.6 UI kit
 
-`ui/theme.ts` (colors, font sizes, spacing, nine-slice insets) and
+`ui/theme.ts` (colors, font sizes, spacing) and
 `ui/typography.ts` (variant scale + font loading) feed reusable
 `Button`/`Panel`/`Label`/`RoomListItem`/`ToggleRow` components. All screens are
 assembled from these rather than ad-hoc text objects.
@@ -392,20 +380,16 @@ feels fair; rewind is the next step if players report "I clearly hit them".
 - Production: multi-stage Dockerfile builds all packages; the server image runs
   `packages/server/dist/index.js`; the nginx image serves `packages/client/dist`
   and proxies API/WebSocket traffic to the server container.
-- CI is not configured.
+- GitHub Actions runs the build, type checks, Vitest and Playwright on pushes and pull requests.
 
 See [deploy.md](./deploy.md) for the full production and LAN setup.
 
 ## 9. Known architectural limitations
 
-- `GameRoom` is a single large class handling lifecycle, networking, combat,
-  resources, and scoring; it is the main candidate for extraction.
 - `LobbyScene` contains a lot of manual layout math and would benefit from a
   small layout helper or component split.
-- Resource spawns live in server code instead of shared map data.
 - `PlayerSchema` defaults (`hp = 3`) no longer match the 1 HP design.
 - No reconnect/resume, no spectator mode, no server-side bot framework.
-- Rendering and gameplay are only covered indirectly; no server or browser
-  integration tests.
+- Playwright covers the menu and a single-client match. Multiplayer behaviour still needs integration coverage.
 
 These are tracked as actionable items in [tasks.md](./tasks.md).

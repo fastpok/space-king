@@ -25,7 +25,8 @@ export const SOLDIER_DAMAGE = 1;
 export const SOLDIER_SPEED = 150;
 export const SOLDIER_HITBOX_WIDTH = 36;
 export const SOLDIER_HITBOX_HEIGHT = 62;
-export const SOLDIER_FRAME_WIDTH = 64;
+// Extra transparent space keeps blades inside the strip when facing either way.
+export const SOLDIER_FRAME_WIDTH = 96;
 export const SOLDIER_FRAME_HEIGHT = 64;
 // Attack sheet uses a taller canvas (same width) so the blade has room to
 // extend below the feet instead of getting cut off at the frame edge.
@@ -36,12 +37,12 @@ export const KING_DAMAGE = 1;
 export const KING_SPEED = 100;
 export const KING_HITBOX_WIDTH = 44;
 export const KING_HITBOX_HEIGHT = 76;
-export const KING_FRAME_WIDTH = 80;
+export const KING_FRAME_WIDTH = 112;
 export const KING_FRAME_HEIGHT = 80;
 // See SOLDIER_ATTACK_FRAME_HEIGHT -- same reasoning, King's own scale.
 export const KING_ATTACK_FRAME_HEIGHT = 120;
 
-// Worker: the only role that can carry resources. No jetpack (a plain
+// Workers and kings can carry resources. No jetpack (a plain
 // ground jump instead) and unarmed (no dash-attack) -- still a one-hit kill
 // like everyone else. Same GRAVITY as before, so this reproduces the exact
 // pre-flight jump arc (~150px apex).
@@ -78,7 +79,6 @@ export const RESOURCE_WIN_SCORE = 3;
 export const RESOURCE_PICKUP_RADIUS = 20;
 export const BASE_ZONE_WIDTH = 100;
 // Vertical extent of the base delivery zone, measured up from the floor --
-// matches the base-marker sprite's height so delivery requires actually
+// matches the cargo terminal height so delivery requires actually
 // touching the marker, not just being anywhere above its x-range.
 export const BASE_ZONE_HEIGHT = 88;
-

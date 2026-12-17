@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { drawSky } from "../render/arena";
 import { Client } from "@colyseus/sdk";
 import { loadCharacterAssets, createCharacterAnimations } from "../anims/index";
 import { Label, COLORS } from "../ui";
@@ -10,13 +11,11 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     loadCharacterAssets(this);
-    this.load.image("forest-tree-1", "assets/decor/forest-tree-1.png");
-    this.load.image("forest-bush-1", "assets/decor/forest-bush-1.png");
-    this.load.image("base-marker", "assets/decor/base-marker.png");
   }
 
   async create() {
     createCharacterAnimations(this);
+    drawSky(this, 0.7);
 
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;

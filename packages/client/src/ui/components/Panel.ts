@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { NINE_SLICE } from "../theme";
+import { drawButtonPlate } from "../buttonPlate";
 
 export class Panel extends Phaser.GameObjects.Container {
   constructor(
@@ -11,12 +11,8 @@ export class Panel extends Phaser.GameObjects.Container {
   ) {
     super(scene, x, y);
 
-    const inset = NINE_SLICE.panel;
-    const bg = scene.add.nineslice(
-      0, 0, "ui-panel", undefined, width, height,
-      inset, inset, inset, inset,
-    );
-
+    const bg = scene.add.graphics();
+    drawButtonPlate(bg, width, height, false);
     this.add(bg);
     this.setSize(width, height);
     scene.add.existing(this);

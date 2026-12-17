@@ -1,6 +1,7 @@
 import Phaser from "phaser";
+import { drawSky } from "../render/arena";
 import { Client, type Room } from "@colyseus/sdk";
-import { type GameRoomState } from "@space-king/shared";
+import { GameRoomState } from "@space-king/shared";
 import { Button, Label, RoomListItem, COLORS, BUTTON_SIZE, SPACING } from "../ui";
 
 interface RoomInfo {
@@ -79,6 +80,7 @@ export class LobbyScene extends Phaser.Scene {
     // previously leaked every Label/Button from the last run -- same class of
     // bug as GameScene's, see its create() for the full explanation.
     this.children.removeAll(true);
+    drawSky(this, 0.7);
 
     this.roomListItems = [];
     this.readyBtn = undefined;
@@ -148,7 +150,6 @@ export class LobbyScene extends Phaser.Scene {
     this.createBtn?.setLabel("CREATING...");
     this.createBtn?.setEnabled(false);
     try {
-      const { GameRoomState } = await import("@space-king/shared");
       const room = await this.client?.create("game", {}, GameRoomState);
       if (room) this.onJoinedRoom(room);
       else {
@@ -218,7 +219,6 @@ export class LobbyScene extends Phaser.Scene {
     item?.setText("[ JOINING... ]");
     item?.setColor(COLORS.muted);
     try {
-      const { GameRoomState } = await import("@space-king/shared");
       const room = await this.client?.joinById(roomId, {}, GameRoomState);
       if (room) this.onJoinedRoom(room);
       else {

@@ -149,23 +149,16 @@ this file; full detail remains in git history.
   delivery, drop-on-death, no respawn.
 - [x] **Late join** — pending state with team/role picker and explicit
   `confirmJoin`; pending players excluded from simulation and rendering.
-- [x] **Art and animation** — King/Soldier/Worker × both teams, five clips each,
-  taller attack canvases, idempotent animation registration, pure
-  `animationDirector` with tests.
-- [x] **Procedural sprite generator** — character art is generated from code
-  (`scripts/sprites/`) with no third-party tools: shapes are rasterised at half
-  resolution, shaded with rim lighting, outlined, then upscaled ×2. Humans vs
-  orcs, death trimmed to the 5 frames the pixel-art skill recommends, and PNG
-  headers are checked by a unit test. Pipeline documented in
-  [`doc/assets.md`](assets.md).
-- [x] **Map and rendering** — hand-authored symmetric arena, procedural
-  tileset, native Phaser tilemap, decor and base markers.
+- [x] **Visual cleanup** — removed superseded textures and checked that each of the 28 animation strips has a unique key and path.
+- [x] **Art and animation** — six ImageGen pose sheets, 28 animation strips and frame grid checks. Retired the JS generator and legacy shell scripts.
+- [x] **Orbital Shipyard** — four mirrored tiers, worker traversal tests and two team cargo terminals.
+- [x] **Menu** — shared character artwork, role cards, keyboard navigation and pointer tests.
 - [x] **UI system** — bitmap font, typography scale, theme tokens, reusable
   components, restyled menu/lobby/settings/rules, FPS overlay, debug toggles.
 - [x] **Deployment** — multi-stage Dockerfile, nginx static + proxy, host nginx
   TLS, docker compose, LAN access, production URL detection.
 - [x] **Testing** — Vitest setup with physics, roles, animation-director, map,
-  combat, resources, victory, phase-timer and sprite-sheet suites (89 tests);
+  combat, resources, victory, phase-timer and sprite-sheet suites;
   Playwright E2E covers the menu and the predicted-movement match flow.
 - [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.

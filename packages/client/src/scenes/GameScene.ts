@@ -2,13 +2,9 @@ import Phaser from "phaser";
 import { type Room, Predict, type InputHandle } from "@colyseus/sdk";
 import {
   type GameRoomState,
-  TILE_SIZE,
-  TEAM_BASES,
   ATTACK_HITBOX_REACH,
   KING_KILLS_TO_WIN,
   RESOURCE_WIN_SCORE,
-  FLOOR_TOP_Y,
-  LEVEL_MAP,
   LEVEL_MAP_DATA,
   ROLE_CONFIG,
   decodeRole,
@@ -19,24 +15,13 @@ import {
   type MapData,
 } from "@space-king/shared";
 import { InputManager } from "../input/InputManager";
-import { generateTileset, TILESET_KEY, generateResourceTexture, RESOURCE_KEY } from "../render/TilesetGenerator";
+import { drawArena, RESOURCE_KEY } from "../render/arena";
 import { getSettings } from "../settings";
-import { ANIM_KEYS } from "../anims/characterAnims";
+import { animationKey } from "../anims/characterAnims";
 import { decideAnimation } from "../anims/animationDirector";
 import { Button, Label, Panel, COLORS } from "../ui";
 
 const INTERP_DELAY = 50;
-const DECOR_SCALE = 2;
-const TREE_BOTTOM_PAD = 7;
-const BUSH_BOTTOM_PAD = 1;
-
-function animPrefix(team: string, role: string): string {
-  return `${role}_${team}`;
-}
-
-function sheetKey(team: string, role: string): string {
-  return `${role}-${team}-idle`;
-}
 
 function readBodyFromPlayer(player: {
   x: number;
@@ -96,15 +81,11 @@ interface PlayerDisplay {
   lastFacingRight: boolean;
   offsetX: number;
   offsetY: number;
-  // displayed frame size (art frame * display scale)
-  frameW: number;
-  frameH: number;
 }
 
 export class GameScene extends Phaser.Scene {
   private room!: Room<GameRoomState>;
   private inputManager!: InputManager;
-  private groundLayer?: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
   private playerDisplays = new Map<string, PlayerDisplay>();
   private resourceDisplays = new Map<string, Phaser.GameObjects.Image>();
   private scoreLabelBlue?: Label;
@@ -137,37 +118,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    const sky = this.add.graphics().setDepth(-5);
-    sky.fillGradientStyle(0x6ec6ff, 0x6ec6ff, 0xcdeeff, 0xcdeeff, 1);
-    sky.fillRect(0, 0, this.scale.width, this.scale.height);
-
-    generateTileset(this);
-    generateResourceTexture(this);
+    drawArena(this);
     this.map = LEVEL_MAP_DATA;
-
-    const phaserGrid = LEVEL_MAP.grid.map((row) => row.map((gid) => gid - 1));
-    const tilemap = this.make.tilemap({
-      data: phaserGrid,
-      tileWidth: TILE_SIZE,
-      tileHeight: TILE_SIZE,
-    });
-    tilemap.addTilesetImage(TILESET_KEY, TILESET_KEY, TILE_SIZE, TILE_SIZE);
-    this.groundLayer = tilemap.createLayer(0, TILESET_KEY);
-    this.groundLayer.setDepth(-1);
-
-    // Native-scale decor, anchored to the map's floor top and spread across
-    // the width as fractions of screen size so it scales with the map.
-    const floorTopY = FLOOR_TOP_Y;
-    const w = this.scale.width;
-    this.add.image(w * 0.086, floorTopY + TREE_BOTTOM_PAD * DECOR_SCALE, "forest-tree-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
-    this.add.image(w * 0.180, floorTopY + BUSH_BOTTOM_PAD * DECOR_SCALE, "forest-bush-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
-    this.add.image(w * 0.906, floorTopY + TREE_BOTTOM_PAD * DECOR_SCALE, "forest-tree-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
-    this.add.image(w * 0.820, floorTopY + BUSH_BOTTOM_PAD * DECOR_SCALE, "forest-bush-1").setOrigin(0.5, 1).setScale(DECOR_SCALE).setDepth(-1.5);
-
-    // Base markers -- resources delivered within BASE_ZONE_WIDTH of each team's
-    // edge score, so the marker sits at the center of that zone.
-    this.add.image(TEAM_BASES.blue.markerX, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0x4488ff).setDepth(-1.4);
-    this.add.image(TEAM_BASES.gold.markerX, floorTopY, "base-marker").setOrigin(0.5, 1).setTint(0xffaa00).setDepth(-1.4);
 
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],
@@ -184,7 +136,7 @@ export class GameScene extends Phaser.Scene {
     this.inputHandle = this.room.input({ type: MoveInput, mode: "reliable" });
 
     const hudX = this.scale.width / 2;
-    this.scoreLabelBlue = new Label(this, hudX, 6, "", "heading", "#4488ff").setOrigin(0.5, 0).setAlign("center");
+    this.scoreLabelBlue = new Label(this, hudX, 6, "", "heading", "#74caff").setOrigin(0.5, 0).setAlign("center");
     this.scoreLabelBlue.setDepth(20);
     this.scoreLabelGold = new Label(this, hudX, 32, "", "heading", COLORS.warning).setOrigin(0.5, 0).setAlign("center");
     this.scoreLabelGold.setDepth(20);
@@ -266,6 +218,14 @@ export class GameScene extends Phaser.Scene {
       // (cooldown respected) -- matches what remote players see via attackSeq.
       const dashing = this.world.body.dashTimer > 0;
       if (dashing && !this.localWasDashing) this.playLocalAttack();
+      if (this.localWasDashing && this.world.body.onGround) {
+        // Snap out of the extended blade pose before the next server patch.
+        const display = this.playerDisplays.get(this.room.sessionId);
+        if (display?.wasAttacking) {
+          display.wasAttacking = false;
+          display.sprite.play(animationKey(display.role, display.team, "idle"));
+        }
+      }
       this.localWasDashing = dashing;
     }
   }
@@ -273,8 +233,7 @@ export class GameScene extends Phaser.Scene {
   private playLocalAttack() {
     const display = this.playerDisplays.get(this.room.sessionId);
     if (!display) return;
-    const prefix = animPrefix(display.team, display.role);
-    const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
+    const attackKey = animationKey(display.role, display.team, "attack");
     display.wasAttacking = true;
     if (display.sprite.anims.currentAnim?.key !== attackKey) {
       display.sprite.play(attackKey);
@@ -370,15 +329,14 @@ export class GameScene extends Phaser.Scene {
       }
 
       const role = player.role;
-      const prefix = animPrefix(player.team, role);
       const roleCfg = ROLE_CONFIG[decodeRole(role)];
 
       display.serverGhost.setSize(roleCfg.hitboxW, roleCfg.hitboxH);
 
       const alive = player.alive;
 
-      const attackKey = ANIM_KEYS[`${prefix}_attack` as keyof typeof ANIM_KEYS];
-      const deathKey = ANIM_KEYS[`${prefix}_death` as keyof typeof ANIM_KEYS];
+      const attackKey = animationKey(role, player.team, "attack");
+      const deathKey = animationKey(role, player.team, "death");
 
       // Track server event sequences in both branches so a death never leaves a stale
       // counter that would fire a spurious flash/attack on respawn.
@@ -393,13 +351,14 @@ export class GameScene extends Phaser.Scene {
       const animX = predictedLocal ? predictedLocal.x : player.x;
       const animY = predictedLocal ? predictedLocal.y : player.y;
 
+      const landed = predictedLocal?.onGround ?? player.onGround;
       const decision = decideAnimation({
         alive,
         wasAlive: display.wasAlive,
         isLocal,
-        wasAttacking: display.wasAttacking,
+        wasAttacking: display.wasAttacking && !landed,
         hitChanged,
-        attackChanged,
+        attackChanged: attackChanged && !landed,
         local: predictedLocal
           ? { onGround: predictedLocal.onGround, vx: predictedLocal.vx, facingRight: predictedLocal.facingRight }
           : null,
@@ -445,7 +404,13 @@ export class GameScene extends Phaser.Scene {
           if (decision.action.force || currentKey !== attackKey) display.sprite.play(attackKey);
           break;
         case "movement":
-          display.sprite.play(ANIM_KEYS[`${prefix}_${decision.action.key}` as keyof typeof ANIM_KEYS], true);
+          if (role === "worker" && decision.action.key === "air") {
+            // Match the takeoff, apex and fall to the actual jump arc.
+            const vy = predictedLocal?.vy ?? player.vy;
+            display.sprite.stop().setTexture("worker-" + player.team + "-air", vy < -120 ? 0 : vy > 120 ? 2 : 1);
+          } else {
+            display.sprite.play(animationKey(role, player.team, decision.action.key), true);
+          }
           break;
       }
 
@@ -461,6 +426,7 @@ export class GameScene extends Phaser.Scene {
       if (!activeIds.has(sessionId)) {
         display.sprite.destroy();
         display.serverGhost.destroy();
+        display.hitbox.destroy();
         display.attackHitbox.destroy();
         this.playerDisplays.delete(sessionId);
       }
@@ -468,7 +434,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createPlayerDisplay(team: string, role: string, hitSeq: number, attackSeq: number): PlayerDisplay {
-    const sKey = sheetKey(team, role);
+    const sKey = `${role}-${team}-idle`;
     const roleCfg = ROLE_CONFIG[decodeRole(role)];
     const frameW = roleCfg.frameW;
     const frameH = roleCfg.frameH;
@@ -515,8 +481,6 @@ export class GameScene extends Phaser.Scene {
       lastFacingRight: true,
       offsetX,
       offsetY,
-      frameW,
-      frameH,
     };
   }
 

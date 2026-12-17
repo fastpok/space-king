@@ -1,6 +1,7 @@
 import Phaser from "phaser";
+import { drawSky } from "../render/arena";
 import { getSettings, setSetting, type GameSettings } from "../settings";
-import { Button, Label, ToggleRow } from "../ui";
+import { Button, Label, Panel, ToggleRow } from "../ui";
 
 export class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -11,10 +12,11 @@ export class SettingsScene extends Phaser.Scene {
     // Re-entering this scene previously leaked every Label/ToggleRow/Button
     // from the last run -- same bug as GameScene's.
     this.children.removeAll(true);
+    drawSky(this, 0.7);
 
     const cx = this.scale.width / 2;
 
-    new Label(this, cx, 60, "SETTINGS", "heading");
+    new Label(this, cx, 124, "SETTINGS", "title");
 
     const settings = getSettings();
 
@@ -25,8 +27,9 @@ export class SettingsScene extends Phaser.Scene {
       { key: "showAttackHitboxes", label: "Attack Hitboxes" },
     ];
 
-    const rowY = 140;
-    const rowGap = 32;
+    new Panel(this, cx, 330, 416, 268);
+    const rowY = 252;
+    const rowGap = 52;
 
     rows.forEach(({ key, label }, i) => {
       new ToggleRow(this, cx, rowY + i * rowGap, label, settings[key], (value) => {
@@ -42,7 +45,7 @@ export class SettingsScene extends Phaser.Scene {
       });
     });
 
-    new Button(this, cx, rowY + rows.length * rowGap + 20, "BACK", {
+    new Button(this, cx, 540, "BACK", {
       variant: "primary",
       onClick: () => this.scene.start("MenuScene"),
     });

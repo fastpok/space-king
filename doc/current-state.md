@@ -47,10 +47,9 @@ the client (local prediction).
 - **Facing** — horizontal movement updates the facing direction used for
   sprite flipping.
 
-The map is a hand-authored grid: a floor plus three mirrored platform tiers
-that step inward toward the center. It is defined as rectangles in
-[`packages/shared/src/map.ts`](../packages/shared/src/map.ts), not loaded from
-Tiled yet.
+Orbital Shipyard has four mirrored tiers, a clear central shaft and a floor
+route between the two bases. [Shared dock rectangles](../packages/shared/src/map.ts)
+define both platform bounds and collision.
 
 ## 3. Roles — Implemented
 
@@ -102,8 +101,7 @@ green attack-hitbox debug overlay.
   resource score. First team to 3 deliveries wins.
 - A player can carry at most one resource at a time.
 
-Base markers are rendered at each team's edge and tinted to the team color,
-giving the economic objective a visible destination.
+Blue and gold cargo terminals mark the delivery zones at the edges of the floor.
 
 ## 6. Lobby and matchmaking — Implemented (with rough edges)
 
@@ -150,11 +148,11 @@ prediction/reconciliation/interpolation.
 Screens: **Menu**, **Lobby**, **Game**, **Rules**, **Settings**, plus an FPS
 overlay scene. All UI is built from a small design-system kit (theme tokens,
 typography scale, `Button`, `Panel`, `Label`, `RoomListItem`, `ToggleRow`) on
-top of a custom bitmap font and PixelLab UI art.
+top of a custom font and shared pixel-art panels.
 
 Implemented:
 
-- Menu with Play / Rules / Settings.
+- Menu with Play / Rules / Settings, pointer controls and Up / Down / Enter navigation.
 - Rules screen generated from shared win-condition constants.
 - Settings persisted to `localStorage`: FPS counter, server ghost, body
   hitboxes, attack hitboxes.
@@ -171,16 +169,9 @@ Missing / partial:
 
 ## 9. Art and animation — Implemented
 
-- Pixel-art characters for **King / Soldier / Worker** in two factions:
-  **blue = humans** (power armour, visor, steel blade) and **gold = orcs**
-  (green skin, tusks, bronze armour, cleaver).
-- All character art is generated from code — see [`doc/assets.md`](assets.md)
-  and `scripts/sprites/`. There are no hand-drawn source files: `pnpm run
-  sprites:generate` rebuilds every sheet, and a unit test checks that each PNG
-  matches its declared frame grid.
-- Five animation clips per role/team: `idle`, `walk`, `air`, `attack`,
-  `death` (5 frames), stored as horizontal spritesheets. All art faces east
-  and is flipped for west movement.
+- Both teams have a King, Soldier and Worker. The menu and rules reuse
+  the idle frames from the match. See the [art guide](assets.md) for all
+  28 animation strips. Workers have no attack clip.
 - Attack sheets use a taller canvas than the other clips so the blade can
   visually extend below the feet; the extra height is accounted for by the
   sprite offset math.
@@ -188,8 +179,7 @@ Missing / partial:
 - The animation decision (death/attack/movement, facing, hit flash) is a
   pure, unit-tested function in
   [`animationDirector.ts`](../packages/client/src/anims/animationDirector.ts).
-- Terrain and the resource gem are generated procedurally at runtime; trees,
-  bushes, base markers, UI panels/buttons and the logo are PNG assets.
+- PNGs supply the sky, platforms, terminals and crystals. Buttons and panels share a stepped border.
 
 ## 10. Audio — Missing
 

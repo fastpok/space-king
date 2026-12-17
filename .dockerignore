@@ -9,4 +9,7 @@ dist/
 .vscode/
 .idea/
 screenshots/
+art/
+playwright-report/
+test-results/
 .playwright-mcp/

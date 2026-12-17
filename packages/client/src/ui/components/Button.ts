@@ -1,13 +1,14 @@
 import Phaser from "phaser";
-import { BUTTON_SIZE, COLORS, NINE_SLICE } from "../theme";
+import { drawButtonPlate } from "../buttonPlate";
+import { BUTTON_SIZE, COLORS } from "../theme";
 import { styleFor } from "../typography";
 
 export type ButtonVariant = "primary" | "secondary" | "danger";
 
-const VARIANT_COLORS: Record<ButtonVariant, { base: string; hover: string }> = {
-  primary: { base: COLORS.primary, hover: COLORS.primaryHover },
-  secondary: { base: COLORS.secondary, hover: COLORS.secondaryHover },
-  danger: { base: COLORS.danger, hover: COLORS.dangerHover },
+const VARIANT_COLORS: Record<ButtonVariant, string> = {
+  primary: COLORS.primary,
+  secondary: COLORS.secondary,
+  danger: COLORS.danger,
 };
 
 interface ButtonOptions {
@@ -17,12 +18,12 @@ interface ButtonOptions {
 }
 
 export class Button extends Phaser.GameObjects.Container {
-  private bg: Phaser.GameObjects.NineSlice;
+  private bg: Phaser.GameObjects.Graphics;
   private label: Phaser.GameObjects.Text;
   private hit: Phaser.GameObjects.Zone;
   private disabled = false;
+  private buttonState: "normal" | "hover" | "pressed" = "normal";
   private baseColor: string;
-  private hoverColor: string;
 
   constructor(
     scene: Phaser.Scene,
@@ -35,15 +36,10 @@ export class Button extends Phaser.GameObjects.Container {
 
     const width = options.width ?? BUTTON_SIZE.width;
     const height = BUTTON_SIZE.height;
-    const inset = NINE_SLICE.button;
-    const colors = VARIANT_COLORS[options.variant ?? "primary"];
-    this.baseColor = colors.base;
-    this.hoverColor = colors.hover;
+    this.baseColor = VARIANT_COLORS[options.variant ?? "primary"];
 
-    this.bg = scene.add.nineslice(
-      0, 0, "ui-button", undefined, width, height,
-      inset, inset, inset, inset,
-    );
+    this.bg = scene.add.graphics();
+    drawButtonPlate(this.bg, width, height, false);
     this.label = scene.add
       .text(0, 0, text, styleFor("button", this.baseColor))
       .setOrigin(0.5);
@@ -71,19 +67,19 @@ export class Button extends Phaser.GameObjects.Container {
 
   setColor(color: string): this {
     this.baseColor = color;
-    if (!this.disabled) this.label.setColor(color);
+    if (!this.disabled && this.buttonState === "normal") this.label.setColor(color);
     return this;
   }
 
   setEnabled(enabled: boolean): this {
+    if (this.disabled === !enabled) return this;
     this.disabled = !enabled;
+    this.applyState("normal");
     if (enabled) {
       this.hit.setInteractive({ useHandCursor: true });
-      this.applyState("normal");
       this.setAlpha(1);
     } else {
       this.hit.disableInteractive();
-      this.applyState("normal");
       this.label.setColor(COLORS.dim);
       this.setAlpha(0.6);
     }
@@ -91,14 +87,15 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   private applyState(state: "normal" | "hover" | "pressed") {
-    if (this.disabled) return;
+    if (this.disabled && state !== "normal") return;
+    this.buttonState = state;
     if (state === "normal") {
-      this.bg.setTexture("ui-button");
+      drawButtonPlate(this.bg, this.width, this.height, false);
       this.label.setColor(this.baseColor);
       this.label.setY(0);
     } else {
-      this.bg.setTexture("ui-button-hover");
-      this.label.setColor(this.hoverColor);
+      drawButtonPlate(this.bg, this.width, this.height, true);
+      this.label.setColor("#211533");
       this.label.setY(state === "pressed" ? 1 : 0);
     }
   }

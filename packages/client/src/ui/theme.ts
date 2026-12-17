@@ -3,14 +3,12 @@ export const FONT_FAMILY = '"SpaceKing"';
 export const COLORS = {
   background: "#1a1a2e",
   text: "#e8e8e8",
-  muted: "#8899aa",
+  muted: "#afc1de",
   dim: "#556677",
-  primary: "#44ff44",
-  primaryHover: "#88ff88",
-  secondary: "#44aaff",
+  primary: "#ffda58",
+  secondary: "#baddff",
   secondaryHover: "#88ccff",
   danger: "#ff4444",
-  dangerHover: "#ff8888",
   gold: "#ffcc00",
   warning: "#ffaa00",
 } as const;
@@ -30,9 +28,4 @@ export const BUTTON_SIZE = {
 export const SPACING = {
   buttonGap: 12,
   sectionGap: 16,
-} as const;
-
-export const NINE_SLICE = {
-  button: 18,
-  panel: 18,
 } as const;

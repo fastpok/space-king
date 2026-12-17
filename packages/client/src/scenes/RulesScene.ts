@@ -1,47 +1,13 @@
 import Phaser from "phaser";
 import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@space-king/shared";
+import { drawSky } from "../render/arena";
 import { Button, Label, Panel, COLORS } from "../ui";
 
-interface Section {
-  heading: string;
-  lines: string[];
-}
-
-const SECTIONS: Section[] = [
-  {
-    heading: "ROLES",
-    lines: [
-      "KING - flies & attacks. Enemies must kill your King",
-      `${KING_KILLS_TO_WIN} times to win.`,
-      "SOLDIER - flies & attacks, the balanced fighter.",
-      "WORKER - ground-only, unarmed, gathers resources for your base.",
-    ],
-  },
-  {
-    heading: "COMBAT",
-    lines: [
-      "Hold JUMP to fly like a jetpack (no stamina limit).",
-      "Press ATTACK to dive-strike downward with your sword.",
-      "Any hit is a kill - mind your attack cooldown.",
-    ],
-  },
-  {
-    heading: "WIN CONDITIONS",
-    lines: [
-      `MILITARY - kill the enemy King ${KING_KILLS_TO_WIN} times.`,
-      `ECONOMIC - deliver ${RESOURCE_WIN_SCORE} resources to your base`,
-      "(only the King and Worker can carry them).",
-    ],
-  },
-  {
-    heading: "CONTROLS",
-    lines: [
-      "MOVE:         A / D  or  Arrow Keys",
-      "FLY / JUMP:   W,  Space,  or  Up",
-      "ATTACK:       J",
-    ],
-  },
-];
+const roles = [
+  ["king", "Fly, dive and deliver.", "Keep your crown."],
+  ["soldier", "Fly and dive.", "Protect your king."],
+  ["worker", "Jump and deliver.", "Avoid sharp objects."],
+] as const;
 
 export class RulesScene extends Phaser.Scene {
   constructor() {
@@ -49,41 +15,25 @@ export class RulesScene extends Phaser.Scene {
   }
 
   create() {
-    // Re-entering this scene previously leaked every Label/Panel/Button from
-    // the last run -- same bug as GameScene's.
     this.children.removeAll(true);
-
+    drawSky(this, 0.7);
     const cx = this.scale.width / 2;
-
-    new Label(this, cx, 50, "RULES", "heading");
-
-    const panelWidth = 1040;
-    const panelHeight = 540;
-    const panel = new Panel(this, cx, 100 + panelHeight / 2, panelWidth, panelHeight);
-    panel.setDepth(0);
-
-    const contentX = cx - panelWidth / 2 + 40;
-    let y = 100 + 32;
-    const headingGap = 26;
-    const lineGap = 22;
-    const sectionGap = 20;
-
-    for (const section of SECTIONS) {
-      new Label(this, contentX, y, section.heading, "body", COLORS.gold)
-        .setOrigin(0, 0.5);
-      y += headingGap;
-
-      for (const line of section.lines) {
-        new Label(this, contentX, y, line, "body", COLORS.text)
-          .setOrigin(0, 0.5);
-        y += lineGap;
-      }
-
-      y += sectionGap;
-    }
-
-    new Button(this, cx, 100 + panelHeight + 30, "BACK", {
-      variant: "primary",
+    new Label(this, cx, 62, "RULES", "title");
+    new Label(this, cx, 112,
+      `Defeat the enemy king ${KING_KILLS_TO_WIN} times or bring ${RESOURCE_WIN_SCORE} crystals to your base.`, "body");
+    roles.forEach(([role, abilities, tip], i) => {
+      const x = cx + (i - 1) * 366;
+      new Panel(this, x, 292, 338, 266);
+      new Label(this, x, 200, role.toUpperCase(), "heading");
+      this.add.image(x - 60, 312, `${role}-blue-idle`).setOrigin(0.5, 1);
+      this.add.image(x + 60, 312, `${role}-gold-idle`).setOrigin(0.5, 1).setFlipX(true);
+      new Label(this, x, 350, abilities, "body");
+      new Label(this, x, 382, tip, "body", COLORS.muted);
+    });
+    new Label(this, cx, 478, "CONTROLS", "heading");
+    new Label(this, cx, 526, "A / D   Move       W / SPACE   Jump or hold to fly       J   Dive", "body");
+    new Label(this, cx, 564, "Strike from above. One hit is enough.", "body", COLORS.muted);
+    new Button(this, cx, 646, "BACK", {
       onClick: () => this.scene.start("MenuScene"),
     });
   }
