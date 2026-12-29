@@ -7,7 +7,7 @@ export interface RoomInfo {
   roomId: string;
   clients: number;
   maxClients: number;
-  metadata?: { phase: string; playerCount: number };
+  metadata?: { phase: string; playerCount: number; humanCount?: number };
 }
 
 export class RoomListItem extends Phaser.GameObjects.Container {
@@ -15,7 +15,10 @@ export class RoomListItem extends Phaser.GameObjects.Container {
     super(scene, 452, y);
     const phase = room.metadata?.phase ?? "lobby";
     const count = room.metadata?.playerCount ?? room.clients;
-    const full = count >= room.maxClients;
+    // Humans may join a lobby that is "full" of bots: the server evicts one
+    // bot to open a slot, so only a full house of humans is actually locked.
+    const humans = room.metadata?.humanCount ?? room.clients;
+    const full = humans >= room.maxClients;
     const open = phase !== "gameover" && !full;
     const height = isTouchDevice() ? 76 : 46;
     const bg = scene.add.rectangle(0, 0, 720, height, PLATE.button, 0.65);

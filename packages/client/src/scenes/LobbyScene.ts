@@ -54,8 +54,12 @@ export class LobbyScene extends Phaser.Scene {
 
   private showRoom(room: Room<GameRoomState>, title: Label, returning = false) {
     title.setText(`ROOM  /  ${room.roomId.slice(0, 8)}`);
-    const blue = roster(this, "blue", 232);
-    const gold = roster(this, "gold", 1048);
+    const sendBot = (
+      type: "addBot" | "fillBots" | "removeBot" | "clearBots",
+      payload: Record<string, unknown>,
+    ) => room.send(type, payload);
+    const blue = roster(this, "blue", 232, sendBot);
+    const gold = roster(this, "gold", 1048, sendBot);
     new Panel(this, 640, 372, 432, 452);
     const countdown = new Label(this, 640, 654, "", "heading");
     const intermission = new Label(this, 640, 372, "NEXT ROUND SOON", "body").setVisible(false);
@@ -102,27 +106,30 @@ export class LobbyScene extends Phaser.Scene {
   private picker(room: Room<GameRoomState>, late: boolean, enter: () => void) {
     const controls = this.add.container();
     const touch = isTouchDevice();
-    const buttonSize = touch ? { height: 68, large: true } : {};
-    const actionSize = touch ? { height: 72, large: true } : {};
+    // One button height and one two-column grid for every action row in the
+    // picker. The 376px content width matches the 184px pair / 120px trio.
+    const buttonHeight = touch ? 52 : 40;
+    const buttonSize = { height: buttonHeight };
+    const twoCol = (column: 0 | 1) => 640 + (column === 0 ? -96 : 96);
     const teams = ["blue", "gold"].map(
       (team, i) =>
-        new Button(this, 546 + i * 188, touch ? 214 : 230, team.toUpperCase(), {
-          width: 176,
+        new Button(this, twoCol(i as 0 | 1), touch ? 204 : 230, team.toUpperCase(), {
+          width: 184,
           variant: "secondary",
           ...buttonSize,
           onClick: () => room.send("selectTeam", { team }),
         }),
     );
-    const teamTitle = new Label(this, 640, touch ? 172 : 182, "TEAM", "button", COLORS.muted);
-    const roleTitle = new Label(this, 640, touch ? 274 : 296, "ROLE", "button", COLORS.muted);
+    const teamTitle = new Label(this, 640, touch ? 166 : 182, "TEAM", "button", COLORS.muted);
+    const roleTitle = new Label(this, 640, touch ? 252 : 296, "ROLE", "button", COLORS.muted);
     const roles = ["king", "soldier", "worker"].map((role, i) => {
-      const x = 512 + i * 128;
+      const x = 640 + (i - 1) * 128;
       const select = () => room.send("selectRole", { role });
       const icon = this.add
-        .image(x, touch ? 356 : 366, `${role}-blue-idle`)
+        .image(x, touch ? 310 : 366, `${role}-blue-idle`)
         .setInteractive({ useHandCursor: true })
         .on("pointerup", select);
-      const button = new Button(this, x, touch ? 428 : 440, role.toUpperCase(), {
+      const button = new Button(this, x, touch ? 368 : 440, role.toUpperCase(), {
         width: 120,
         variant: "secondary",
         ...buttonSize,
@@ -130,25 +137,47 @@ export class LobbyScene extends Phaser.Scene {
       });
       return { role, button, icon };
     });
-    const actionY = touch ? 522 : 536;
+    const lobbyBots = late
+      ? []
+      : [
+          new Button(this, twoCol(0), touch ? 438 : 488, "FILL LOBBY", {
+            width: 184,
+            variant: "secondary",
+            ...buttonSize,
+            onClick: () => room.send("fillBots", { team: "all" }),
+          }),
+          new Button(this, twoCol(1), touch ? 438 : 488, "CLEAR BOTS", {
+            width: 184,
+            variant: "danger",
+            ...buttonSize,
+            onClick: () => room.send("clearBots", { team: "all" }),
+          }),
+        ];
+    const actionY = touch ? 510 : 536;
     const ready = late
       ? undefined
-      : new Button(this, 536, actionY, "READY", {
-          width: 156,
-          ...actionSize,
+      : new Button(this, twoCol(0), actionY, "READY", {
+          width: 184,
+          ...buttonSize,
           onClick: () => room.send("ready", { ready: true }),
         });
-    const start = new Button(this, late ? 640 : 726, actionY, late ? "JOIN GAME" : "START GAME", {
-      width: late ? 360 : 204,
-      selected: true,
-      ...actionSize,
-      onClick: () => {
-        if (!late) return room.send("startGame", {});
-        room.send("confirmJoin", {});
-        enter();
+    const start = new Button(
+      this,
+      late ? 640 : twoCol(1),
+      actionY,
+      late ? "JOIN GAME" : "START GAME",
+      {
+        width: late ? 376 : 184,
+        selected: true,
+        ...buttonSize,
+        onClick: () => {
+          if (!late) return room.send("startGame", {});
+          room.send("confirmJoin", {});
+          enter();
+        },
       },
-    });
-    controls.add([teamTitle, roleTitle, ...teams, start]);
+    );
+    controls.add([teamTitle, roleTitle, ...teams, ...lobbyBots, start]);
     if (ready) controls.add(ready);
     roles.forEach(({ button, icon }) => {
       controls.add([button, icon]);
