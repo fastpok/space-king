@@ -13,4 +13,5 @@ services:
       - "8080:80"
     restart: unless-stopped
     depends_on:
-      - server
+      server:
+        condition: service_healthy

@@ -13,6 +13,7 @@ export default defineConfig({
   outputDir: "test-results",
   fullyParallel: false,
   workers: 1,
+  retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"], ["html", { open: "never" }]],
@@ -22,7 +23,7 @@ export default defineConfig({
     video: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {
-      args: ["--no-sandbox"],
+      args: process.env.CI || systemChromium ? ["--no-sandbox"] : [],
       ...(systemChromium ? { executablePath: systemChromium } : {}),
     },
   },

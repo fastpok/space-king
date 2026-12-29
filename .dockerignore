@@ -1,5 +1,5 @@
-node_modules/
-dist/
+**/node_modules/
+**/dist/
 .git/
 .gitignore
 .DS_Store
@@ -13,3 +13,9 @@ art/
 playwright-report/
 test-results/
 .playwright-mcp/
+.agents/
+doc/
+e2e/
+.github/
+opencode.json
+skills-lock.json
