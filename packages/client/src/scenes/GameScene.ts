@@ -5,11 +5,9 @@ import {
   decodeRole,
   type EntityBody,
   type GameRoomState,
-  KING_KILLS_TO_WIN,
   LEVEL_MAP_DATA,
   type MapData,
   MoveInput,
-  RESOURCE_WIN_SCORE,
   ROLE_CONFIG,
   readPlayerIntoBody,
   stepBody,
@@ -22,7 +20,6 @@ import { InputManager } from "../input/InputManager";
 import { TouchControls } from "../input/TouchControls";
 import { drawArena, RESOURCE_KEY } from "../render/arena";
 import { getSettings } from "../settings";
-import { Button, COLORS, Label, Panel } from "../ui";
 
 const INTERP_DELAY = 50;
 
@@ -49,9 +46,6 @@ export class GameScene extends Phaser.Scene {
   private touchControls?: TouchControls;
   private playerDisplays = new Map<string, PlayerDisplay>();
   private resourceDisplays = new Map<string, Phaser.GameObjects.Image>();
-  private scoreLabelBlue?: Label;
-  private scoreLabelGold?: Label;
-  private gameOverOverlay?: Phaser.GameObjects.Container;
 
   private map!: MapData;
   private predict!: Predict<GameRoomState>;
@@ -70,9 +64,6 @@ export class GameScene extends Phaser.Scene {
     this.room = data.room;
     this.playerDisplays.clear();
     this.resourceDisplays.clear();
-    this.scoreLabelBlue = undefined;
-    this.scoreLabelGold = undefined;
-    this.gameOverOverlay = undefined;
     this.detachPlayers = undefined;
     this.world = undefined;
     this.me = undefined;
@@ -106,26 +97,25 @@ export class GameScene extends Phaser.Scene {
     });
     this.inputHandle = this.room.input({ type: MoveInput, mode: "reliable" });
 
-    const score = (x: number, color: string) =>
-      new Label(this, x, 24, "", "button", color)
-        .setBackgroundColor("#0a0b1c")
-        .setPadding(14, 8)
-        .setDepth(20);
-    this.scoreLabelBlue = score(376, COLORS.secondary);
-    this.scoreLabelGold = score(904, COLORS.gold);
-
     const stateHandler = () => {
       this.syncPlayers();
       this.syncResources();
-      this.updateScoreLabel();
     };
     this.room.onStateChange(stateHandler);
 
+    this.scene.launch("HudScene", {
+      room: this.room,
+      onLeave: () => {
+        this.scene.stop("HudScene");
+        this.scene.start("LobbyScene", { room: this.room });
+      },
+    });
+
     this.syncPlayers();
     this.syncResources();
-    this.updateScoreLabel();
 
     this.events.once("shutdown", () => {
+      this.scene.stop("HudScene");
       // Restarting this scene into the same room (replaying without leaving)
       // previously leaked every sprite/rectangle/image from the last run --
       // they were never destroyed, just orphaned when playerDisplays/
@@ -281,12 +271,13 @@ export class GameScene extends Phaser.Scene {
     const state = this.room.state;
 
     if (state.phase === "lobby") {
+      this.scene.stop("HudScene");
       this.scene.start("LobbyScene", { room: this.room });
       return;
     }
 
     if (state.phase === "gameover") {
-      this.showGameOver(state.winner);
+      this.touchControls?.setVisible(false);
       return;
     }
 
@@ -537,41 +528,5 @@ export class GameScene extends Phaser.Scene {
       const bodyY = carrierDisplay.sprite.y - carrierDisplay.offsetY;
       image.setPosition(bodyX + roleCfg.hitboxW / 2, bodyY - 10);
     });
-  }
-
-  private updateScoreLabel() {
-    const state = this.room.state;
-    this.scoreLabelBlue?.setText(
-      `BLUE   ${state.blueScore}/${KING_KILLS_TO_WIN} kills   ${state.blueResources}/${RESOURCE_WIN_SCORE} crystals`,
-    );
-    this.scoreLabelGold?.setText(
-      `GOLD   ${state.goldScore}/${KING_KILLS_TO_WIN} kills   ${state.goldResources}/${RESOURCE_WIN_SCORE} crystals`,
-    );
-  }
-
-  private showGameOver(winner: string) {
-    if (this.gameOverOverlay) return;
-    this.touchControls?.setVisible(false);
-
-    const cx = this.scale.width / 2;
-    const cy = this.scale.height / 2;
-
-    this.add.rectangle(cx, cy, this.scale.width, this.scale.height, 0x080a18, 0.8).setDepth(28);
-    const panel = new Panel(this, cx, cy, 652, 448).setDepth(30);
-    const color = winner === "blue" ? COLORS.secondary : COLORS.gold;
-    const condition =
-      this.room.state.winCondition === "economic" ? "ECONOMIC VICTORY" : "MILITARY VICTORY";
-    panel.add([
-      new Label(this, 0, -170, condition, "body", COLORS.muted),
-      this.add.image(0, -60, `king-${winner}-idle`).setScale(2),
-      new Label(this, 0, 64, `${winner.toUpperCase()} WINS!`, "title", color),
-      new Button(this, 0, 148, "BACK TO LOBBY", {
-        selected: true,
-        width: 280,
-        height: 56,
-        onClick: () => this.scene.start("LobbyScene", { room: this.room }),
-      }),
-    ]);
-    this.gameOverOverlay = panel;
   }
 }

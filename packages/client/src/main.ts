@@ -4,6 +4,7 @@ import { isTouchDevice } from "./input/device";
 import { BootScene } from "./scenes/BootScene";
 import { FpsScene } from "./scenes/FpsScene";
 import { GameScene } from "./scenes/GameScene";
+import { HudScene } from "./scenes/HudScene";
 import { LobbyScene } from "./scenes/LobbyScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { RulesScene } from "./scenes/RulesScene";
@@ -34,7 +35,16 @@ const game = new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   // FpsScene is last so it renders above every menu/game scene.
-  scene: [MenuScene, BootScene, LobbyScene, GameScene, SettingsScene, RulesScene, FpsScene],
+  scene: [
+    MenuScene,
+    BootScene,
+    LobbyScene,
+    GameScene,
+    HudScene,
+    SettingsScene,
+    RulesScene,
+    FpsScene,
+  ],
 });
 
 (window as unknown as Record<string, unknown>).__PHASER_GAME__ = game;
