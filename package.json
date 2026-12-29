@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev:server": "pnpm run -C packages/server dev",
     "dev:client": "pnpm run -C packages/client dev",
@@ -11,13 +14,18 @@
     "build:server": "pnpm run -C packages/server build",
     "build:client": "pnpm run -C packages/client build",
     "build": "pnpm run build:shared && pnpm run build:server && pnpm run build:client",
-    "type-check": "pnpm run -r type-check",
+    "type-check": "pnpm run build:shared && pnpm run -r type-check",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "biome check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0",
     "typescript": "^7.1.2",

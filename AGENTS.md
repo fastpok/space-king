@@ -12,7 +12,10 @@
 pnpm install              # install dependencies
 pnpm run build:shared     # build shared types (first for dev/build/type-check)
 pnpm run build            # build all packages (shared → server → client)
-pnpm run type-check       # type-check all packages via `-r` (recursive)
+pnpm run type-check       # build shared, then type-check all packages via `-r` (recursive)
+pnpm run check            # Biome lint + format check + import order
+pnpm run lint             # Biome lint only
+pnpm run format           # Biome format --write (fix formatting/import order)
 pnpm test                 # run Vitest unit tests (no shared build needed)
 pnpm run dev:server       # start Colyseus server with tsx watch
 pnpm run dev:client       # start Vite dev server on port 3000
@@ -36,6 +39,8 @@ pnpm run dev              # start both concurrently (requires build:shared)
   - `packages/shared/src/physics.test.ts` — gravity, flight, jump, dash, collision
   - `packages/shared/src/roles.test.ts` — role decoding and capability flags
   - `packages/shared/src/map.test.ts` — team bases, spawns, resource symmetry
+  - `packages/shared/src/playerBody.test.ts` — body/schema mirror, role stats, reset
+  - `packages/server/src/rooms/match/MatchEngine.test.ts` — headless match lifecycle, victory, reset
   - `packages/server/src/rooms/match/*.test.ts` — combat, resources, victory, phase
   - `packages/client/src/anims/animationDirector.test.ts` — animation priority/facing/hit flash
   - `packages/client/src/anims/spriteSheets.test.ts` — PNG grids match `characterAnims.ts`
@@ -47,8 +52,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
   - Reports: `pnpm run test:e2e:report`; artifacts in `test-results/`
   - On Alpine, set `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium` (the config
     detects it automatically).
-- There is no headless `GameRoom` integration harness yet — see
-  `doc/tasks.md` (`TD-5`).
+- Server match rules run headlessly through `MatchEngine` (`rooms/match/MatchEngine.ts`); `GameRoom` is a thin Colyseus adapter.
 - Manual browser testing at `http://localhost:3000` for Phaser rendering.
 - To test game logic server-side, write a throwaway Node.js script that imports `@space-king/shared` (first run `pnpm run build:shared`), or add a Vitest suite.
 - **Playwright MCP** is configured locally via the gitignored `opencode.json`. Use it for browser-based testing when available:
@@ -75,6 +79,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - `colyseus` — official Colyseus 0.18 / Schema 5 skill; use it before changing rooms, schema, or SDK calls.
 - `pixel-art-sprites` — palette, silhouette, sprite-sheet, and animation review guidance.
 - `playwright-cli` / `playwright-trace` / `playwright-component-testing` — installed with `npx playwright init-skills --loop agents`; browser automation, trace inspection, and component-test guidance.
+- `improve-codebase-architecture` / `codebase-design` — Matt Pocock skills for architecture reviews and deep-module vocabulary (installed with `npx skills add mattpocock/skills`).
 - `skills-lock.json` tracks installed skill sources; refresh with `npx skills update`.
 
 ## ESM Imports (Server & Shared)

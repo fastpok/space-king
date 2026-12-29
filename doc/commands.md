@@ -21,6 +21,14 @@ pnpm run dev &
 pnpm run type-check
 ```
 
+## Lint / format (Biome)
+```bash
+pnpm run check         # lint + format check + import order (CI)
+pnpm run lint          # lint only
+pnpm run format        # format and sort imports in place
+pnpm run format:check  # check formatting only
+```
+
 ## Run unit tests
 ```bash
 pnpm test
