@@ -3,10 +3,11 @@ import {
   type GameRoomState,
   isRoleKey,
   MoveInput,
+  ROOM_MAX_PLAYERS,
   SNAPSHOT_RATE,
   TICK_RATE,
 } from "@space-king/shared";
-import { MatchEngine } from "./match/MatchEngine.js";
+import { type BotTeamSelection, MatchEngine } from "./match/MatchEngine.js";
 
 // Thin Colyseus adapter over MatchEngine: owns the input buffer and mirrored
 // schema state, translates wire messages into engine commands, and exposes
@@ -23,11 +24,12 @@ export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
   private engine!: MatchEngine;
   private lastMetaPhase = "";
   private lastMetaCount = -1;
+  private lastMetaHumans = -1;
 
   onCreate() {
     this.engine = new MatchEngine();
     this.state = this.engine.state;
-    this.maxClients = 8;
+    this.maxClients = ROOM_MAX_PLAYERS;
     this.syncMetadata();
     this.setFixedTimestep((ctx) => this.gameLoop(ctx.dtMs), 1 / TICK_RATE);
     this.setPatchRate(SNAPSHOT_RATE);
@@ -64,6 +66,43 @@ export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
       this.engine.command(client.sessionId, { type: "startGame" });
       this.syncMetadata();
     });
+
+    this.onMessage("addBot", (client, message) => {
+      const team = payloadField(message, "team");
+      const role = payloadField(message, "role");
+      if (team !== undefined && team !== "blue" && team !== "gold") return;
+      if (role !== undefined && (typeof role !== "string" || !isRoleKey(role))) return;
+      this.engine.command(client.sessionId, {
+        type: "addBot",
+        team,
+        role,
+      });
+      this.syncMetadata();
+    });
+
+    this.onMessage("fillBots", (client, message) => {
+      const team = payloadField(message, "team");
+      if (team !== undefined && !isBotTeamSelection(team)) return;
+      this.engine.command(client.sessionId, {
+        type: "fillBots",
+        team,
+      });
+      this.syncMetadata();
+    });
+
+    this.onMessage("removeBot", (client, message) => {
+      const botId = payloadField(message, "botId");
+      if (typeof botId !== "string" || !botId) return;
+      this.engine.command(client.sessionId, { type: "removeBot", botId });
+      this.syncMetadata();
+    });
+
+    this.onMessage("clearBots", (client, message) => {
+      const team = payloadField(message, "team");
+      if (team !== undefined && !isBotTeamSelection(team)) return;
+      this.engine.command(client.sessionId, { type: "clearBots", team });
+      this.syncMetadata();
+    });
   }
 
   onJoin(client: Client) {
@@ -79,10 +118,21 @@ export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
   private syncMetadata() {
     const phase = this.engine.state.phase;
     const playerCount = this.engine.state.players.size;
-    if (phase === this.lastMetaPhase && playerCount === this.lastMetaCount) return;
+    let humanCount = 0;
+    this.engine.state.players.forEach((player) => {
+      if (!player.isBot) humanCount++;
+    });
+    if (
+      phase === this.lastMetaPhase &&
+      playerCount === this.lastMetaCount &&
+      humanCount === this.lastMetaHumans
+    ) {
+      return;
+    }
     this.lastMetaPhase = phase;
     this.lastMetaCount = playerCount;
-    void this.setMetadata({ phase, playerCount }).catch((error) => {
+    this.lastMetaHumans = humanCount;
+    void this.setMetadata({ phase, playerCount, humanCount }).catch((error) => {
       console.error("Failed to update room metadata", error);
     });
   }
@@ -96,4 +146,8 @@ export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
 function payloadField(message: unknown, field: string): unknown {
   if (typeof message !== "object" || message === null) return undefined;
   return (message as Record<string, unknown>)[field];
+}
+
+function isBotTeamSelection(value: unknown): value is BotTeamSelection {
+  return value === "all" || value === "blue" || value === "gold";
 }

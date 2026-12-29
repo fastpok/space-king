@@ -28,6 +28,7 @@ export class PlayerSchema extends Schema {
   @type("number") hitSeq = 0;
   @type("number") attackSeq = 0;
   @type("boolean") carrying = false;
+  @type("boolean") isBot = false;
   // True for a player who joined a room already past the lobby phase and
   // hasn't confirmed entry yet (see GameRoom's "confirmJoin" message). They
   // have no body/session -- excluded from physics/combat -- and may still

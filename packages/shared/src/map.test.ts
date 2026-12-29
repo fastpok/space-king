@@ -4,11 +4,13 @@ import {
   DOCKS,
   FLOOR_TOP_Y,
   getTeamBase,
+  getTeamSpawn,
   LEVEL_MAP_DATA,
   RESOURCE_SPAWNS,
   TEAM_BASES,
 } from "./map.js";
 import { createBody, stepBody } from "./physics.js";
+import { ROLE_CONFIG } from "./roles.js";
 
 describe("team bases", () => {
   it("mirrors the blue and gold markers around the map center", () => {
@@ -17,11 +19,17 @@ describe("team bases", () => {
     expect(TEAM_BASES.gold.markerX).toBeGreaterThan(MAP_WIDTH / 2);
   });
 
-  it("spawns each team inside its own delivery zone", () => {
-    expect(TEAM_BASES.blue.spawnX).toBeLessThan(BASE_ZONE_WIDTH);
-    expect(TEAM_BASES.gold.spawnX).toBeGreaterThan(MAP_WIDTH - BASE_ZONE_WIDTH);
-    expect(TEAM_BASES.blue.spawnY).toBe(MAP_HEIGHT / 2);
-    expect(TEAM_BASES.gold.spawnY).toBe(MAP_HEIGHT / 2);
+  it("spawns each team as an exact mirror image inside its delivery zone", () => {
+    for (const role of ["king", "soldier", "worker"] as const) {
+      const width = ROLE_CONFIG[role].hitboxW;
+      const blue = getTeamSpawn("blue", width);
+      const gold = getTeamSpawn("gold", width);
+      expect(blue.x).toBeLessThan(BASE_ZONE_WIDTH);
+      expect(gold.x + width).toBeGreaterThan(MAP_WIDTH - BASE_ZONE_WIDTH);
+      expect(blue.y).toBe(MAP_HEIGHT / 2);
+      expect(gold.y).toBe(MAP_HEIGHT / 2);
+      expect(gold.x + width).toBe(MAP_WIDTH - blue.x);
+    }
   });
 
   it("resolves unknown team strings to blue instead of undefined", () => {

@@ -20,6 +20,7 @@
     "format:check": "biome format .",
     "check": "biome check .",
     "test": "vitest run",
+    "sim:bots": "pnpm run build:shared && pnpm run -C packages/server sim:bots",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report"

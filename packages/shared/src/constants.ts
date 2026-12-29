@@ -64,6 +64,11 @@ export const COUNTDOWN_DURATION = 3;
 
 export const ATTACK_KEYS = ["j", "о"];
 
+// Room capacity and bot fill target. Both are per-room limits, not balance
+// tuning: a full lobby is 4 v 4, and bots never push a team past 4 players.
+export const ROOM_MAX_PLAYERS = 8;
+export const TEAM_FILL_TARGET = 4;
+
 export const MAP_WIDTH = 1280;
 export const MAP_HEIGHT = 720;
 export const TILE_SIZE = 16;

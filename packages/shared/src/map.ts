@@ -83,32 +83,38 @@ export type TeamKey = "blue" | "gold";
 export interface TeamBase {
   /** Center of the base delivery marker on the x axis. */
   markerX: number;
-  /** Player spawn point for this team. */
-  spawnX: number;
+  /** Vertical spawn coordinate shared by both teams. */
   spawnY: number;
 }
 
 const TEAM_SPAWN_INSET = 60;
 
-// Single source of truth for team spawns and base markers. The server spawns
-// players here and checks deliveries against the marker; the client draws the
-// markers at the same coordinates. Keeping them together means moving a base
-// only requires editing this object, not matching constants in both packages.
+// Single source of truth for team bases and spawn metrics. The server spawns
+// players via getTeamSpawn() and checks deliveries against the marker; the
+// client draws the markers at the same coordinates. Keeping them together
+// means moving a base only requires editing this object, not matching
+// constants in both packages.
 export const TEAM_BASES = {
   blue: {
     markerX: BASE_ZONE_WIDTH / 2,
-    spawnX: TEAM_SPAWN_INSET,
     spawnY: MAP_HEIGHT / 2,
   },
   gold: {
     markerX: MAP_WIDTH - BASE_ZONE_WIDTH / 2,
-    spawnX: MAP_WIDTH - TEAM_SPAWN_INSET,
     spawnY: MAP_HEIGHT / 2,
   },
 } as const satisfies Record<TeamKey, TeamBase>;
 
 export function getTeamBase(team: string): TeamBase {
   return team === "gold" ? TEAM_BASES.gold : TEAM_BASES.blue;
+}
+
+// Spawn x depends on the role hitbox width so both teams are exact mirror
+// images: Blue keeps a 60px left inset, Gold keeps the same 60px right inset.
+export function getTeamSpawn(team: string, width: number): { x: number; y: number } {
+  const base = getTeamBase(team);
+  const x = team === "gold" ? MAP_WIDTH - TEAM_SPAWN_INSET - width : TEAM_SPAWN_INSET;
+  return { x, y: base.spawnY };
 }
 
 // The first two pickups share the dive lane. The rest sit on the low docks.
