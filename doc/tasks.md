@@ -170,3 +170,7 @@ this file; full detail remains in git history.
   the custom input queue, ack field and snapshot buffers are gone.
 - [x] **Documentation rewrite** — `current-state.md`, `architecture.md`, and
   this backlog replace the stale stage roadmap and sprite/physics notes.
+- [x] **UI kit pilot** — pinned `phaser-pixui@0.3.1`, added `ui/pixui/`
+  adapters preserving the procedural plates and web font, migrated
+  `SettingsScene` to layout-driven panels, toggles, text and back button, and
+  extracted the in-game HUD and game-over panel into a PixUI `HudScene`.

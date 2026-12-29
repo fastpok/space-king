@@ -146,11 +146,15 @@ prediction/reconciliation/interpolation.
 
 ## 8. UI, HUD, and settings — Partial
 
-Screens: **Menu**, **Lobby**, **Game**, **Rules**, **Settings**, plus an FPS
-overlay scene (plus `BootScene` as the loader between menu and lobby). All UI
-is built from a small design-system kit (theme tokens, typography scale,
-stepped plate drawing, `Button`, `Panel`, `Label`, `RoomListItem`, `ToggleRow`,
-`RoomBrowser`, `Roster`) on top of a custom font and shared pixel-art panels.
+Screens: **Menu**, **Lobby**, **Game**, **Rules**, **Settings**, plus `HudScene`
+and `FpsScene` overlays (plus `BootScene` as the loader between menu and lobby).
+Most UI is built from a small design-system kit (theme tokens, typography
+scale, stepped plate drawing, `Button`, `Panel`, `Label`, `RoomListItem`,
+`ToggleRow`, `RoomBrowser`, `Roster`) on top of a custom font and shared
+pixel-art panels. The settings screen and the in-game HUD (score readouts and
+game-over panel) use the PixUI layout layer in `ui/pixui/` (`Plate`, `UiText`,
+`PlateButton`, `PlateToggleRow`); the other screens still use the original
+absolute-positioned components.
 
 Implemented:
 
@@ -158,7 +162,9 @@ Implemented:
 - Rules pair role portraits with win conditions and controls. Escape returns to the menu.
 - Settings persisted to `localStorage`: FPS counter, server ghost, body
   hitboxes, attack hitboxes.
-- In-game HUD: team kill/resource progress in two team-coloured readouts above the arena.
+- In-game HUD (`HudScene`): two compact team score panels in the top corners
+  with YOU / ENEMY perspective, king kills and delivered crystals (`n/3` plus
+  three progress pips each), and the crystal icon on the economic counter.
 - Game-over panel showing winner and win condition; auto-return to lobby after
   five seconds and a manual "Back to lobby" button.
 - Touch controls on phones: translucent on-screen icon buttons (left/right,

@@ -83,10 +83,11 @@ space-king/
 │           │   └── *.test.ts
 │           ├── input/            # InputManager, TouchControls, touchInput, device
 │           ├── render/arena.ts   # sky, docks, floor, bases, resources
-│           ├── scenes/           # Menu, Boot, Lobby, Game, Fps, Settings, Rules
+│           ├── scenes/           # Menu, Boot, Lobby, Game, Hud, Fps, Settings, Rules
 │           └── ui/
 │               ├── theme.ts / typography.ts / buttonPlate.ts / menuBackdrop.ts
 │               ├── RoomBrowser.ts / Roster.ts
+│               ├── pixui/        # SceneMount wrapper + PixUI look-alike adapters
 │               └── components/   # Button, Panel, Label, RoomListItem, ToggleRow
 ├── Dockerfile
 ├── docker-compose.yml
@@ -332,7 +333,15 @@ The largest client file; responsibilities:
   `animationDirector.ts`, then apply `play`/`flipX`/hit-flash/death.
 - **Resources** — draw active resources; while carried, position the gem from
   the carrier's rendered sprite so it does not lag a network tick behind.
-- **HUD / game over** — team progress labels and the winner panel.
+- **HUD handoff** — launches `HudScene` over the arena with the room and a
+  leave callback, and stops it on shutdown or when returning to the lobby.
+
+`HudScene` is a PixUI overlay scene rendered above `GameScene`. It subscribes to
+the same persistent `room` (removing its listener on shutdown), renders both
+team progress readouts, and shows the winner panel when `phase === "gameover"`.
+The panel's "Back to Lobby" button stops the HUD scene and starts `LobbyScene`
+with the room. `GameScene` hides touch controls on gameover so they do not
+intercept the panel button.
 
 Scene re-entry cleanup happens on `shutdown`: the input manager is destroyed,
 the room state listener is removed, the `attachAll` detacher is called, `Predict`
@@ -374,6 +383,16 @@ touch devices; `main.ts` raises `input.activePointers` to 4 and adds the
 `Button`, `Panel`, `Label`, `RoomListItem`, `ToggleRow`, plus the higher-level
 `RoomBrowser` and `Roster`. Screens are assembled from these rather than
 ad-hoc text objects.
+
+The settings screen is the pilot for **Phaser PixUI** (`phaser-pixui@0.3.1`,
+pinned exact, peer dependency Phaser 4). `ui/pixui/` isolates the library and
+provides layout-driven adapters that keep the existing look: `Plate` wraps
+`drawPlate`, `UiText` wraps the web-font `Phaser.GameObjects.Text`, and
+`PlateButton`/`PlateToggleRow` combine PixUI input behaviours with those
+primitives. `createUiMount` creates a `SceneMount` matching the 1280×720 logical
+viewport; the mount is destroyed automatically on scene shutdown. Keep direct
+`phaser-pixui` imports inside `ui/pixui/`. Avoid `ScrollArea`/NineSlice unless
+WebGL-only rendering is acceptable: their masks/9-slice rely on WebGL.
 
 ## 6. Network contract
 
