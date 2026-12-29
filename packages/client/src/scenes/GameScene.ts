@@ -15,6 +15,8 @@ import {
   type MapData,
 } from "@space-king/shared";
 import { InputManager } from "../input/InputManager";
+import { TouchControls } from "../input/TouchControls";
+import { isTouchDevice } from "../input/device";
 import { drawArena, RESOURCE_KEY } from "../render/arena";
 import { getSettings } from "../settings";
 import { animationKey } from "../anims/characterAnims";
@@ -86,6 +88,7 @@ interface PlayerDisplay {
 export class GameScene extends Phaser.Scene {
   private room!: Room<GameRoomState>;
   private inputManager!: InputManager;
+  private touchControls?: TouchControls;
   private playerDisplays = new Map<string, PlayerDisplay>();
   private resourceDisplays = new Map<string, Phaser.GameObjects.Image>();
   private scoreLabelBlue?: Label;
@@ -115,17 +118,20 @@ export class GameScene extends Phaser.Scene {
     this.me = undefined;
     this.predicting = false;
     this.localWasDashing = false;
+    this.touchControls = undefined;
   }
 
   create() {
     drawArena(this);
     this.map = LEVEL_MAP_DATA;
 
+    if (isTouchDevice()) this.touchControls = new TouchControls(this);
     this.inputManager = new InputManager(
       ["a", "ArrowLeft", "ф"],
       ["d", "ArrowRight", "в"],
       ["w", " ", "ArrowUp", "ц"],
       ["j", "о"],
+      () => this.touchControls?.getState() ?? { left: false, right: false, jump: false, attack: false },
     );
 
     // Native Colyseus 0.18 prediction: `attachAll` smooths remote players
@@ -160,6 +166,8 @@ export class GameScene extends Phaser.Scene {
       // destroys everything this scene added; the state listener is removed
       // separately since it lives on the persistent `room`, not the scene.
       this.inputManager.destroy();
+      this.touchControls?.destroy();
+      this.touchControls = undefined;
       this.room.onStateChange.remove(stateHandler);
       this.predict.dispose();
       this.children.removeAll(true);
@@ -544,6 +552,7 @@ export class GameScene extends Phaser.Scene {
 
   private showGameOver(winner: string) {
     if (this.gameOverOverlay) return;
+    this.touchControls?.setVisible(false);
 
     const cx = this.scale.width / 2;
     const cy = this.scale.height / 2;

@@ -4,6 +4,7 @@ import { getSettings } from "../settings";
 import { KING_ANIM_SHEETS, SOLDIER_ANIM_SHEETS, WORKER_ANIM_SHEETS } from "../anims/characterAnims";
 import { loadArena } from "../render/arena";
 import { Button, Label, COLORS, MENU_BUTTON, SPACING, ensureFontsLoaded } from "../ui";
+import { isTouchDevice } from "../input/device";
 
 const teams = ["blue", "gold"] as const;
 const cast = [WORKER_ANIM_SHEETS, SOLDIER_ANIM_SHEETS, KING_ANIM_SHEETS];
@@ -41,6 +42,7 @@ export class MenuScene extends Phaser.Scene {
   private buildMenu() {
     const { width } = this.scale;
     const cx = width / 2;
+    const touch = isTouchDevice();
     drawMenuBackdrop(this, true);
     let selected = 0;
     let leaving = false;
@@ -52,7 +54,7 @@ export class MenuScene extends Phaser.Scene {
     const buttons = actions.map(({ label, scene }, i) => {
       const x = i === 0 ? cx : cx + (i === 1 ? -1 : 1) * (MENU_BUTTON.width + SPACING.sectionGap) / 4;
       return new Button(this, x, i === 0 ? 378 : 472, label, {
-        ...(i === 0 ? MENU_BUTTON : { width: 224, height: 64, large: true }),
+        ...(i === 0 ? MENU_BUTTON : { width: 224, height: touch ? 80 : 64, large: true }),
         variant: "secondary",
         onFocus: () => focus(i),
         onClick: () => activate(scene),
@@ -71,6 +73,7 @@ export class MenuScene extends Phaser.Scene {
     };
     window.addEventListener("keydown", navigate);
     this.events.once("shutdown", () => window.removeEventListener("keydown", navigate));
+    if (touch) return;
     this.add.rectangle(cx, 690, width, 60, 0x080914, 0.94);
     this.add.rectangle(cx, 660, width, 2, 0x595c70);
     new Label(this, cx - 174, 690, "ARROWS", "button", COLORS.gold);

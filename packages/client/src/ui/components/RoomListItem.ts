@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { Label } from "./Label";
 import { COLORS, PLATE } from "../theme";
+import { isTouchDevice } from "../../input/device";
 
 export interface RoomInfo {
   roomId: string;
@@ -16,7 +17,8 @@ export class RoomListItem extends Phaser.GameObjects.Container {
     const count = room.metadata?.playerCount ?? room.clients;
     const full = count >= room.maxClients;
     const open = phase !== "gameover" && !full;
-    const bg = scene.add.rectangle(0, 0, 720, 46, PLATE.button, 0.65);
+    const height = isTouchDevice() ? 76 : 46;
+    const bg = scene.add.rectangle(0, 0, 720, height, PLATE.button, 0.65);
     this.add([
       bg,
       new Label(scene, -340, 0, room.roomId.slice(0, 8)).setOrigin(0, 0.5),
@@ -24,7 +26,7 @@ export class RoomListItem extends Phaser.GameObjects.Container {
       new Label(scene, 116, 0, count + " / " + room.maxClients),
       new Label(scene, 332, 0, open ? "JOIN >" : full ? "FULL" : "ENDED", "button", COLORS.gold).setOrigin(1, 0.5),
     ]);
-    this.setSize(720, 46);
+    this.setSize(720, height);
     if (open) {
       this.setInteractive({ useHandCursor: true });
       this.on("pointerover", () => bg.setFillStyle(PLATE.crimson, 1));

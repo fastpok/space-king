@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { Button, Label, COLORS } from "./index";
 import { PLATE } from "./theme";
+import { isTouchDevice } from "../input/device";
 
 export function drawMenuBackdrop(scene: Phaser.Scene, title = false) {
   const { width, height } = scene.scale;
@@ -18,7 +19,13 @@ export function menuFrame(scene: Phaser.Scene, title: string, back: () => void =
   const heading = new Label(scene, 64, 68, title, "title").setOrigin(0, 0.5);
   scene.add.rectangle(640, 120, 1152, 2, PLATE.steel);
   scene.add.rectangle(144, 120, 160, 4, PLATE.gold);
-  new Button(scene, 156, 656, "<  BACK", { width: 184, variant: "secondary", onClick: back });
+  const touch = isTouchDevice();
+  new Button(scene, 156, 656, "<  BACK", {
+    width: 184,
+    ...(touch ? { height: 72, large: true } : {}),
+    variant: "secondary",
+    onClick: back,
+  });
   scene.input.keyboard?.once("keydown-ESC", back);
   return heading;
 }

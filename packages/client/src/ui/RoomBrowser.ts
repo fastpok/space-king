@@ -1,8 +1,10 @@
 import Phaser from "phaser";
 import { Button, Label, Panel, RoomListItem, COLORS } from "./index";
 import type { RoomInfo } from "./components/RoomListItem";
+import { isTouchDevice } from "../input/device";
 
 const PAGE_SIZE = 6;
+const TOUCH_PAGE_SIZE = 4;
 
 export class RoomBrowser extends Phaser.GameObjects.Container {
   private empty: Phaser.GameObjects.Container;
@@ -14,10 +16,12 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
   private page = 0;
   private request?: AbortController;
   private busy = false;
+  private readonly touch = isTouchDevice();
 
   constructor(scene: Phaser.Scene, private enter: (id?: string) => Promise<void>) {
     super(scene, 0, 0);
     scene.add.existing(this);
+    const touchButton = this.touch ? { height: 68, large: true } : {};
     this.add([
       new Panel(scene, 452, 372, 776, 452),
       new Panel(scene, 1040, 372, 352, 452),
@@ -28,9 +32,12 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
       scene.add.image(1040, 332, "king-blue-idle").setScale(2),
       new Label(scene, 1040, 456, "Start a new battle."),
       new Button(scene, 1040, 528, "CREATE ROOM", {
-        selected: true, width: 284, height: 60, onClick: () => this.connect(),
+        selected: true,
+        width: 284,
+        ...(this.touch ? { height: 72, large: true } : { height: 60 }),
+        onClick: () => this.connect(),
       }),
-      new Button(scene, 1116, 656, "REFRESH", { onClick: () => this.refresh() }),
+      new Button(scene, 1116, 656, "REFRESH", { ...touchButton, onClick: () => this.refresh() }),
     ]);
     this.empty = scene.add.container(452, 326, [
       scene.add.image(-68, 0, "worker-blue-idle").setScale(2),
@@ -38,8 +45,9 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
       new Label(scene, 0, 86, "NO ROOMS YET", "heading"),
     ]);
     this.add(this.empty);
-    this.prevPage = new Button(scene, 154, 554, "< PREV", { width: 124, onClick: () => this.show(this.page - 1) });
-    this.nextPage = new Button(scene, 750, 554, "NEXT >", { width: 124, onClick: () => this.show(this.page + 1) });
+    const pageButton = this.touch ? { height: 64, large: true } : {};
+    this.prevPage = new Button(scene, 154, 554, "< PREV", { width: 124, ...pageButton, onClick: () => this.show(this.page - 1) });
+    this.nextPage = new Button(scene, 750, 554, "NEXT >", { width: 124, ...pageButton, onClick: () => this.show(this.page + 1) });
     this.status = new Label(scene, 452, 554, "", "body", COLORS.muted);
     this.add([this.prevPage, this.nextPage, this.status]);
     this.once("destroy", () => this.request?.abort());
@@ -71,11 +79,14 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
     if (this.busy) return;
     this.page = page;
     this.items.forEach(item => item.destroy());
-    const start = page * PAGE_SIZE;
-    this.items = this.rooms.slice(start, start + PAGE_SIZE).map((room, i) =>
-      new RoomListItem(this.scene, 236 + i * 52, room, () => this.connect(room.roomId)));
+    const pageSize = this.touch ? TOUCH_PAGE_SIZE : PAGE_SIZE;
+    const start = page * pageSize;
+    const firstY = this.touch ? 238 : 236;
+    const step = this.touch ? 82 : 52;
+    this.items = this.rooms.slice(start, start + pageSize).map((room, i) =>
+      new RoomListItem(this.scene, firstY + i * step, room, () => this.connect(room.roomId)));
     if (this.items.length) this.add(this.items);
-    const pages = Math.ceil(this.rooms.length / PAGE_SIZE);
+    const pages = Math.ceil(this.rooms.length / pageSize);
     this.prevPage.setVisible(pages > 1).setEnabled(page > 0);
     this.nextPage.setVisible(pages > 1).setEnabled(page + 1 < pages);
     this.empty.setVisible(!pages);

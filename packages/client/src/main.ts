@@ -8,8 +8,10 @@ import { FpsScene } from "./scenes/FpsScene";
 import { SettingsScene } from "./scenes/SettingsScene";
 import { RulesScene } from "./scenes/RulesScene";
 import { loadSettings } from "./settings";
+import { isTouchDevice } from "./input/device";
 
 loadSettings();
+if (isTouchDevice()) document.documentElement.classList.add("touch-device");
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -17,6 +19,11 @@ const game = new Phaser.Game({
   parent: document.body,
   pixelArt: true,
   roundPixels: true,
+  disableContextMenu: true,
+  input: {
+    // Four touch pointers: move, jump/fly and dive can be held at once.
+    activePointers: 4,
+  },
   width: MAP_WIDTH,
   height: MAP_HEIGHT,
   scale: {

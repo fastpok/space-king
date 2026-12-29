@@ -15,12 +15,20 @@ export class InputManager {
   private attackKeys: string[];
   private onKeyDown: (e: KeyboardEvent) => void;
   private onKeyUp: (e: KeyboardEvent) => void;
+  private touchState?: () => InputState;
 
-  constructor(leftKeys: string[], rightKeys: string[], jumpKeys: string[], attackKeys: string[]) {
+  constructor(
+    leftKeys: string[],
+    rightKeys: string[],
+    jumpKeys: string[],
+    attackKeys: string[],
+    touchState?: () => InputState,
+  ) {
     this.leftKeys = leftKeys;
     this.rightKeys = rightKeys;
     this.jumpKeys = jumpKeys;
     this.attackKeys = attackKeys;
+    this.touchState = touchState;
 
     this.onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -43,11 +51,12 @@ export class InputManager {
   }
 
   getState(): InputState {
+    const touch = this.touchState?.();
     return {
-      left: this.leftKeys.some((k) => this.keys.get(k)),
-      right: this.rightKeys.some((k) => this.keys.get(k)),
-      jump: this.jumpKeys.some((k) => this.keys.get(k)),
-      attack: this.attackKeys.some((k) => this.keys.get(k)),
+      left: this.leftKeys.some((k) => this.keys.get(k)) || touch?.left === true,
+      right: this.rightKeys.some((k) => this.keys.get(k)) || touch?.right === true,
+      jump: this.jumpKeys.some((k) => this.keys.get(k)) || touch?.jump === true,
+      attack: this.attackKeys.some((k) => this.keys.get(k)) || touch?.attack === true,
     };
   }
 

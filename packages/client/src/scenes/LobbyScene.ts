@@ -5,6 +5,7 @@ import { Button, Label, Panel, COLORS } from "../ui";
 import { menuFrame } from "../ui/menuBackdrop";
 import { RoomBrowser } from "../ui/RoomBrowser";
 import { roster } from "../ui/Roster";
+import { isTouchDevice } from "../input/device";
 
 export class LobbyScene extends Phaser.Scene {
   private client?: Client;
@@ -87,26 +88,30 @@ export class LobbyScene extends Phaser.Scene {
 
   private picker(room: Room<GameRoomState>, late: boolean, enter: () => void) {
     const controls = this.add.container();
-    const teams = ["blue", "gold"].map((team, i) => new Button(this, 546 + i * 188, 230, team.toUpperCase(), {
-      width: 176, variant: "secondary", onClick: () => room.send("selectTeam", { team }),
+    const touch = isTouchDevice();
+    const buttonSize = touch ? { height: 68, large: true } : {};
+    const actionSize = touch ? { height: 72, large: true } : {};
+    const teams = ["blue", "gold"].map((team, i) => new Button(this, 546 + i * 188, touch ? 214 : 230, team.toUpperCase(), {
+      width: 176, variant: "secondary", ...buttonSize, onClick: () => room.send("selectTeam", { team }),
     }));
-    const teamTitle = new Label(this, 640, 182, "TEAM", "button", COLORS.muted);
-    const roleTitle = new Label(this, 640, 296, "ROLE", "button", COLORS.muted);
+    const teamTitle = new Label(this, 640, touch ? 172 : 182, "TEAM", "button", COLORS.muted);
+    const roleTitle = new Label(this, 640, touch ? 274 : 296, "ROLE", "button", COLORS.muted);
     const roles = ["king", "soldier", "worker"].map((role, i) => {
       const x = 512 + i * 128;
       const select = () => room.send("selectRole", { role });
-      const icon = this.add.image(x, 366, role + "-blue-idle")
+      const icon = this.add.image(x, touch ? 356 : 366, role + "-blue-idle")
         .setInteractive({ useHandCursor: true }).on("pointerup", select);
-      const button = new Button(this, x, 440, role.toUpperCase(), {
-        width: 120, variant: "secondary", onClick: select,
+      const button = new Button(this, x, touch ? 428 : 440, role.toUpperCase(), {
+        width: 120, variant: "secondary", ...buttonSize, onClick: select,
       });
       return { role, button, icon };
     });
-    const ready = late ? undefined : new Button(this, 536, 536, "READY", {
-      width: 156, onClick: () => room.send("ready", { ready: true }),
+    const actionY = touch ? 522 : 536;
+    const ready = late ? undefined : new Button(this, 536, actionY, "READY", {
+      width: 156, ...actionSize, onClick: () => room.send("ready", { ready: true }),
     });
-    const start = new Button(this, late ? 640 : 726, 536, late ? "JOIN GAME" : "START GAME", {
-      width: late ? 360 : 204, selected: true,
+    const start = new Button(this, late ? 640 : 726, actionY, late ? "JOIN GAME" : "START GAME", {
+      width: late ? 360 : 204, selected: true, ...actionSize,
       onClick: () => {
         if (!late) return room.send("startGame", {});
         room.send("confirmJoin", {});

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@space-king/shared";
 import { menuFrame, row, section } from "../ui/menuBackdrop";
 import { Label, Panel, COLORS } from "../ui";
+import { isTouchDevice } from "../input/device";
 
 const roles = [
   ["king", "Fly, dive and carry crystals.", "Stay alive to deny kills."],
@@ -36,7 +37,10 @@ export class RulesScene extends Phaser.Scene {
     new Label(this, 830, 294, "Deliver " + RESOURCE_WIN_SCORE + " crystals.").setOrigin(0, 0.5);
     new Panel(this, 968, 476, 496, 244);
     section(this, 752, 394, "CONTROLS");
-    [["A / D", "Move"], ["W / SPACE", "Jump or hold to fly"], ["J", "Dive from above"]].forEach(([key, action], i) => {
+    const controls = isTouchDevice()
+      ? [["LEFT / RIGHT", "Move"], ["JUMP", "Jump or hold to fly"], ["DIVE", "Dive from above"]]
+      : [["A / D", "Move"], ["W / SPACE", "Jump or hold to fly"], ["J", "Dive from above"]];
+    controls.forEach(([key, action], i) => {
       const y = 448 + i * 50;
       new Label(this, 812, y, key, "button", COLORS.secondary).setBackgroundColor("#272e47").setPadding(10, 6);
       new Label(this, 902, y, action).setOrigin(0, 0.5);
