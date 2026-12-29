@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { isRoleKey, decodeRole, ROLE_CONFIG } from "./roles.js";
+import { describe, expect, it } from "vitest";
+import { decodeRole, isRoleKey, ROLE_CONFIG } from "./roles.js";
 
 describe("isRoleKey", () => {
   it("accepts every declared role", () => {

@@ -1,4 +1,4 @@
-import { MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, BASE_ZONE_WIDTH } from "./constants.js";
+import { BASE_ZONE_WIDTH, MAP_HEIGHT, MAP_WIDTH, TILE_SIZE } from "./constants.js";
 
 const COLS = Math.floor(MAP_WIDTH / TILE_SIZE);
 const ROWS = Math.ceil(MAP_HEIGHT / TILE_SIZE);
@@ -34,15 +34,11 @@ const leftDocks: LevelRect[] = [
 
 export const DOCKS = {
   blue: leftDocks,
-  gold: leftDocks.map(rect => ({ ...rect, col: COLS - rect.col - rect.w })),
+  gold: leftDocks.map((rect) => ({ ...rect, col: COLS - rect.col - rect.w })),
 };
 
 const floor = { col: 0, row: ROWS - 4, w: COLS, h: 4 };
-const LEVEL_RECTS = [
-  floor,
-  ...DOCKS.blue,
-  ...DOCKS.gold,
-];
+const LEVEL_RECTS = [floor, ...DOCKS.blue, ...DOCKS.gold];
 
 function buildGrid(rects: LevelRect[], cols: number, rows: number): number[][] {
   const grid: number[][] = [];

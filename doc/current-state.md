@@ -28,7 +28,8 @@ either victory condition. The match ends the moment either condition is met.
 
 A round flows through four server phases: `lobby` → `countdown` → `playing` →
 `gameover`. After `gameover` the room automatically resets to `lobby` after
-five seconds. Players can leave back to the menu at any time.
+five seconds. Players can return to the menu from the lobby; the game-over
+panel offers a "Back to lobby" button.
 
 ## 2. Movement and physics — Implemented
 
@@ -108,7 +109,7 @@ Blue and gold cargo terminals mark the delivery zones at the edges of the floor.
 - The lobby lists rooms from `GET /rooms` (proxied by Vite in dev, nginx in
   production). Players can refresh, create a room, or join one.
 - Max room size is 8. On join, the server auto-assigns the smaller team.
-- The browser shows six rooms per page. Inside a room, two rosters flank the team and role controls. Players can switch teams, pick a role (with a team-coloured portrait) and mark ready (the button disables once ready; un-readying is not exposed in the UI).
+- The browser shows six rooms per page on desktop (four on touch devices). Inside a room, two rosters flank the team and role controls. Players can switch teams, pick a role (with a team-coloured portrait) and mark ready (the button disables once ready; un-readying is not exposed in the UI).
 - Any player can press **Start Game**; the countdown begins immediately.
   **Ready state is currently cosmetic — starting does not require all players
   to be ready.**
@@ -215,7 +216,7 @@ when the process restarts.
 
 Details: [deploy.md](./deploy.md).
 
-## 14. Testing — Partial
+## 14. Testing — Implemented
 
 - **Vitest** runs from the repo root (`pnpm test`) over
   `packages/*/src/**/*.test.ts`. `vitest.config.mts` aliases
@@ -227,6 +228,12 @@ Details: [deploy.md](./deploy.md).
   - `shared/src/roles.test.ts` — role decoding and capability flags.
   - `shared/src/map.test.ts` — team bases, resource spawn symmetry, dock
     mirroring and Worker traversal of every dock.
+  - `shared/src/playerBody.test.ts` — schema mirror round-trip, role stats,
+    body reset clearing momentum/timers.
+  - `server/src/rooms/match/MatchEngine.test.ts` — headless lifecycle:
+    join/leave team balancing, ready/start/countdown, King limits and demotion,
+    late-join `confirmJoin`, worker pickup/delivery, King kills and military
+    victory, economic victory, gameover reset.
   - `server/src/rooms/match/combat.test.ts` — blade hitbox, friendly fire,
     dead/already-hit targets, reach.
   - `server/src/rooms/match/resources.test.ts` — base delivery overlap and
@@ -245,9 +252,9 @@ Details: [deploy.md](./deploy.md).
   reconciliation, an airborne dash-attack incrementing `attackSeq`, a
   second player joining a running match through the late-join role picker, and
   phone play with touch controls, multi-touch and the portrait rotate overlay.
-- Not covered yet: a headless `GameRoom` lifecycle harness (join/leave,
-  combat/pickup/delivery through room ticks, victory and reset) — tracked as
-  `TD-5` in `doc/tasks.md`.
+- Server rules are covered headlessly through `MatchEngine` (no Colyseus room
+  or browser required); `GameRoom` itself is a thin adapter exercised by the
+  Playwright match-flow specs.
 
 ## 15. Summary of known gaps
 
@@ -262,6 +269,6 @@ Details: [deploy.md](./deploy.md).
 | Ready gating | Missing | Start ignores ready state. |
 | Reconnect | Missing | Dropping the socket loses the match. |
 | Map pipeline | Partial | Hand-authored rectangles, no Tiled import. |
-| Tests / CI | Partial | Vitest covers shared/server rules and client animation assets; Playwright covers menus, prediction and late join. No headless `GameRoom` lifecycle harness yet. |
+| Tests / CI | Implemented | Vitest covers shared/server rules (including headless `MatchEngine` lifecycle) and client animation assets; Playwright covers menus, prediction and late join. |
 
 Concrete work items for these gaps are tracked in [tasks.md](./tasks.md).

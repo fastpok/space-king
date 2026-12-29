@@ -1,35 +1,16 @@
-import { Room, Client } from "@colyseus/core";
+import { type Client, Room } from "@colyseus/core";
 import {
-  GameRoomState,
-  PlayerSchema,
-  ResourceSchema,
-  RESPAWN_TIME,
-  COUNTDOWN_DURATION,
+  type GameRoomState,
+  isRoleKey,
+  MoveInput,
   SNAPSHOT_RATE,
   TICK_RATE,
-  LEVEL_MAP_DATA,
-  ROLE_CONFIG,
-  isRoleKey,
-  decodeRole,
-  createBody,
-  stepBody,
-  getTeamBase,
-  RESOURCE_SPAWNS,
-  MoveInput,
-  type MapData,
-  type EntityBody,
-  type RoleKey,
 } from "@space-king/shared";
+import { MatchEngine } from "./match/MatchEngine.js";
 
-import {
-  type PlayerSession,
-  createPlayerSession,
-} from "./match/session.js";
-import { findDashHitTargets, type CombatTarget } from "./match/combat.js";
-import { isInsideTeamBase, isInPickupRange } from "./match/resources.js";
-import { evaluateVictory } from "./match/victory.js";
-import { GAMEOVER_DURATION_MS, tickTimer } from "./match/phase.js";
-
+// Thin Colyseus adapter over MatchEngine: owns the input buffer and mirrored
+// schema state, translates wire messages into engine commands, and exposes
+// room metadata. All rules and lifecycle live in the engine.
 export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
   // Colyseus 0.18 buffers decoded inputs per client. An empty tick synthesizes
   // all-false input: the client predicts exactly the inputs it sends, so the
@@ -39,517 +20,80 @@ export class GameRoom extends Room<{ state: GameRoomState; input: MoveInput }> {
     idle: true,
   });
 
-  private sessions = new Map<string, PlayerSession>();
-  private blueTeamCount = 0;
-  private goldTeamCount = 0;
-  private map!: MapData;
-  private countdownMs = 0;
-  private gameoverMs = 0;
+  private engine!: MatchEngine;
+  private lastMetaPhase = "";
+  private lastMetaCount = -1;
 
   onCreate() {
-    this.state = new GameRoomState();
-    this.map = LEVEL_MAP_DATA;
+    this.engine = new MatchEngine();
+    this.state = this.engine.state;
     this.maxClients = 8;
-    this.resetResources();
-    this.updateMetadata();
+    this.syncMetadata();
     this.setFixedTimestep((ctx) => this.gameLoop(ctx.dtMs), 1 / TICK_RATE);
     this.setPatchRate(SNAPSHOT_RATE);
 
     this.onMessage("ready", (client, message) => {
-      if (this.state.phase !== "lobby") return;
-      const ready = (message as Record<string, unknown>).ready;
+      const ready = payloadField(message, "ready");
       if (typeof ready !== "boolean") return;
-
-      const player = this.state.players.get(client.sessionId);
-      if (!player) return;
-      player.ready = ready;
+      this.engine.command(client.sessionId, { type: "ready", ready });
+      this.syncMetadata();
     });
 
     this.onMessage("selectRole", (client, message) => {
-      const player = this.state.players.get(client.sessionId);
-      if (!player) return;
-      // Lobby-phase players pick freely; a late joiner (pending) still gets
-      // to pick even though the room itself has moved past "lobby" -- they
-      // haven't entered the match yet (see "confirmJoin").
-      if (this.state.phase !== "lobby" && !player.pending) return;
-
-      const role = (message as Record<string, unknown>).role;
+      const role = payloadField(message, "role");
       if (typeof role !== "string" || !isRoleKey(role)) return;
-
-      if (role === "king") {
-        let teamHasKing = false;
-        this.state.players.forEach((p) => {
-          if (p.id !== client.sessionId && p.team === player.team && p.role === "king") {
-            teamHasKing = true;
-          }
-        });
-        if (teamHasKing) return;
-      }
-
-      player.role = role;
+      this.engine.command(client.sessionId, { type: "selectRole", role });
+      this.syncMetadata();
     });
 
     this.onMessage("selectTeam", (client, message) => {
-      const player = this.state.players.get(client.sessionId);
-      if (!player) return;
-      if (this.state.phase !== "lobby" && !player.pending) return;
-
-      const team = (message as Record<string, unknown>).team;
+      const team = payloadField(message, "team");
       if (team !== "blue" && team !== "gold") return;
-      if (player.team === team) return;
-
-      if (player.team === "blue") this.blueTeamCount--;
-      else if (player.team === "gold") this.goldTeamCount--;
-      if (team === "blue") this.blueTeamCount++;
-      else this.goldTeamCount++;
-
-      player.team = team;
-
-      // Same one-king-per-team rule as selectRole: switching into a team
-      // that already has a king demotes the switcher rather than allowing
-      // two kings on one side.
-      if (player.role === "king") {
-        let teamHasKing = false;
-        this.state.players.forEach((p) => {
-          if (p.id !== client.sessionId && p.team === team && p.role === "king") {
-            teamHasKing = true;
-          }
-        });
-        if (teamHasKing) player.role = "soldier";
-      }
-
-      const body = this.sessions.get(client.sessionId)?.body;
-      if (body) {
-        const base = getTeamBase(team);
-        body.spawnX = base.spawnX;
-        body.spawnY = base.spawnY;
-        player.spawnX = base.spawnX;
-        player.spawnY = base.spawnY;
-      }
+      this.engine.command(client.sessionId, { type: "selectTeam", team });
+      this.syncMetadata();
     });
 
     // Late joiner locking in the team/role they picked in the lobby-style
-    // screen the client still shows them post-lobby. Spawns their body/
-    // session now -- they were excluded from the simulation until this.
+    // screen the client still shows them post-lobby.
     this.onMessage("confirmJoin", (client) => {
-      const player = this.state.players.get(client.sessionId);
-      if (!player || !player.pending) return;
-
-      player.pending = false;
-      const base = getTeamBase(player.team);
-      const spawnX = base.spawnX;
-      const spawnY = base.spawnY;
-      player.x = spawnX;
-      player.y = spawnY;
-
-      this.spawnSession(client.sessionId, spawnX, spawnY, decodeRole(player.role));
-      this.syncPlayerBody(player, this.sessions.get(client.sessionId)!.body);
-      player.alive = true;
+      this.engine.command(client.sessionId, { type: "confirmJoin" });
+      this.syncMetadata();
     });
 
     this.onMessage("startGame", (client) => {
-      if (this.state.phase !== "lobby") return;
-      this.state.phase = "countdown";
-      this.countdownMs = COUNTDOWN_DURATION * 1000;
-      this.state.countdown = COUNTDOWN_DURATION;
-      this.updateMetadata();
+      this.engine.command(client.sessionId, { type: "startGame" });
+      this.syncMetadata();
     });
   }
 
   onJoin(client: Client) {
-    if (this.state.phase === "gameover") {
-      throw new Error("Room is over, join rejected");
-    }
-
-    const team = this.blueTeamCount <= this.goldTeamCount ? "blue" : "gold";
-    if (team === "blue") this.blueTeamCount++;
-    else this.goldTeamCount++;
-
-    const base = getTeamBase(team);
-    const spawnX = base.spawnX;
-    const spawnY = base.spawnY;
-
-    const player = new PlayerSchema();
-    player.id = client.sessionId;
-    player.team = team;
-    player.role = "soldier";
-    player.x = spawnX;
-    player.y = spawnY;
-    player.hp = ROLE_CONFIG.soldier.hp;
-    player.maxHp = ROLE_CONFIG.soldier.hp;
-    // A late joiner (room already past the lobby) sits out of the
-    // simulation -- no body/session -- until they pick a team/role and send
-    // "confirmJoin" (see that handler). A lobby-phase joiner spawns in right
-    // away, same as before.
-    player.pending = this.state.phase !== "lobby";
-    // `alive` defaults true, which would make the client's own local-
-    // prediction (gated on phase "playing" + localPlayer.alive) kick in
-    // immediately -- before this player has a body/session to predict
-    // against, freezing them as the server position never advances. Keep
-    // them marked not-alive until confirmJoin actually spawns them in.
-    if (player.pending) player.alive = false;
-
-    this.state.players.set(client.sessionId, player);
-
-    if (!player.pending) {
-      this.spawnSession(client.sessionId, spawnX, spawnY, "soldier");
-      this.syncPlayerBody(player, this.sessions.get(client.sessionId)!.body);
-      player.alive = true;
-    }
-
-    this.updateMetadata();
-  }
-
-  private spawnSession(sessionId: string, x: number, y: number, role: RoleKey) {
-    const body = createBody(sessionId, x, y, role);
-    this.sessions.set(sessionId, createPlayerSession(body));
-  }
-
-  // Mirrors every physics-relevant field onto the schema. The client's
-  // Predict.SimReconciler adopts these on each ack, so a missing field would
-  // desync the local rollback from the server.
-  private syncPlayerBody(player: PlayerSchema, body: EntityBody): void {
-    player.x = body.x;
-    player.y = body.y;
-    player.vx = body.vx;
-    player.vy = body.vy;
-    player.width = body.width;
-    player.height = body.height;
-    player.onGround = body.onGround;
-    player.hp = body.hp;
-    player.maxHp = body.maxHp;
-    player.damage = body.damage;
-    player.moveSpeed = body.moveSpeed;
-    player.attackCooldown = body.attackCooldown;
-    player.dashTimer = body.dashTimer;
-    player.thrusting = body.thrusting;
-    player.facingRight = body.facingRight;
-    player.respawnTimer = body.respawnTimer;
-    player.spawnX = body.spawnX;
-    player.spawnY = body.spawnY;
+    this.engine.addPlayer(client.sessionId);
+    this.syncMetadata();
   }
 
   onLeave(client: Client) {
-    const player = this.state.players.get(client.sessionId);
-    if (player) {
-      if (player.team === "blue") this.blueTeamCount--;
-      else this.goldTeamCount--;
-      this.state.players.delete(client.sessionId);
-    }
-    this.sessions.delete(client.sessionId);
-    this.updateMetadata();
+    this.engine.removePlayer(client.sessionId);
+    this.syncMetadata();
   }
 
-  private getPlayerTeam(sessionId: string): string | undefined {
-    const player = this.state.players.get(sessionId);
-    return player?.team;
-  }
-
-  private updateMetadata() {
-    let count = 0;
-    this.state.players.forEach(() => count++);
-    this.setMetadata({ phase: this.state.phase, playerCount: count });
+  private syncMetadata() {
+    const phase = this.engine.state.phase;
+    const playerCount = this.engine.state.players.size;
+    if (phase === this.lastMetaPhase && playerCount === this.lastMetaCount) return;
+    this.lastMetaPhase = phase;
+    this.lastMetaCount = playerCount;
+    void this.setMetadata({ phase, playerCount }).catch((error) => {
+      console.error("Failed to update room metadata", error);
+    });
   }
 
   private gameLoop(dtMs: number) {
-    switch (this.state.phase) {
-      case "lobby":
-        break;
-      case "countdown":
-        this.updateCountdown(dtMs);
-        break;
-      case "playing":
-        this.updateGameplay(dtMs / 1000);
-        break;
-      case "gameover":
-        this.updateGameover(dtMs);
-        break;
-    }
+    this.engine.step(dtMs, (sessionId) => this.inputs.get(sessionId)?.next() ?? null);
+    this.syncMetadata();
   }
+}
 
-  private updateCountdown(dtMs: number) {
-    const tick = tickTimer(this.countdownMs, dtMs);
-    this.countdownMs = tick.remainingMs;
-    this.state.countdown = Math.max(0, Math.ceil(this.countdownMs / 1000));
-
-    if (tick.finished) {
-      this.startGame();
-    }
-  }
-
-  private startGame() {
-    this.state.phase = "playing";
-    this.state.countdown = 0;
-    this.updateMetadata();
-
-    this.state.players.forEach((player) => {
-      const body = this.sessions.get(player.id)?.body;
-      if (!body) return;
-
-      const role = decodeRole(player.role);
-      const cfg = ROLE_CONFIG[role];
-
-      body.role = role;
-      body.hp = cfg.hp;
-      body.maxHp = body.hp;
-      body.moveSpeed = cfg.moveSpeed;
-      body.width = cfg.hitboxW;
-      body.height = cfg.hitboxH;
-      body.damage = cfg.damage;
-      body.respawnTimer = 0;
-      body.attackCooldown = 0;
-      body.dashTimer = 0;
-
-      body.x = body.spawnX;
-      body.y = body.spawnY;
-      body.vx = 0;
-      body.vy = 0;
-      body.onGround = false;
-
-      this.syncPlayerBody(player, body);
-      player.alive = true;
-      player.carrying = false;
-    });
-
-    this.state.blueResources = 0;
-    this.state.goldResources = 0;
-    this.resetResources();
-  }
-
-  private resetResources() {
-    RESOURCE_SPAWNS.forEach((spawn, i) => {
-      const id = `resource-${i}`;
-      let resource = this.state.resources.get(id);
-      if (!resource) {
-        resource = new ResourceSchema();
-        resource.id = id;
-        this.state.resources.set(id, resource);
-      }
-      resource.x = spawn.x;
-      resource.y = spawn.y;
-      resource.active = true;
-      resource.carriedBy = "";
-    });
-  }
-
-  private updateGameplay(dt: number) {
-    for (const [sessionId, session] of this.sessions) {
-      const body = session.body;
-
-      if (body.respawnTimer > 0) {
-        body.respawnTimer -= dt * 1000;
-        const deadPlayer = this.state.players.get(sessionId);
-        if (deadPlayer) this.syncPlayerBody(deadPlayer, body);
-        if (body.respawnTimer <= 0) {
-          this.respawnPlayer(sessionId);
-        }
-        continue;
-      }
-
-      const input = this.inputs.get(sessionId).next();
-      stepBody(body, this.map, input, dt);
-
-      const isDashing = body.dashTimer > 0;
-      if (isDashing && !session.wasDashing) {
-        session.dashHits.clear();
-        const player = this.state.players.get(sessionId);
-        if (player) {
-          player.attackSeq++;
-        }
-      }
-      session.wasDashing = isDashing;
-      if (isDashing) {
-        this.checkDashHits(sessionId, session);
-      }
-
-      const player = this.state.players.get(sessionId);
-      if (player) {
-        this.syncPlayerBody(player, body);
-        player.alive = body.hp > 0;
-      }
-    }
-
-    this.updateResources();
-  }
-
-  private updateResources() {
-    this.state.resources.forEach((resource) => {
-      if (resource.carriedBy) {
-        const carrierBody = this.sessions.get(resource.carriedBy)?.body;
-        const carrierPlayer = this.state.players.get(resource.carriedBy);
-
-        if (!carrierBody || !carrierPlayer || carrierPlayer.hp <= 0) {
-          // Dropped by a killed/disconnected carrier -- stays exactly where
-          // it fell, active and uncarried, so the pickup check below can
-          // pick it back up immediately. No respawn, no teleport to spawn.
-          if (carrierPlayer) carrierPlayer.carrying = false;
-          resource.carriedBy = "";
-          return;
-        }
-
-        resource.x = carrierBody.x + carrierBody.width / 2;
-        resource.y = carrierBody.y - 10;
-
-        // Must actually touch the base marker, not just be anywhere above
-        // its x-range -- AABB overlap against the marker's footprint.
-        if (isInsideTeamBase(carrierBody, carrierPlayer.team)) {
-          if (carrierPlayer.team === "blue") this.state.blueResources++;
-          else this.state.goldResources++;
-
-          // Delivered resources don't respawn -- gone for the rest of the
-          // match, out of the fixed RESOURCE_COUNT pool.
-          carrierPlayer.carrying = false;
-          resource.carriedBy = "";
-          resource.active = false;
-          this.checkVictory();
-        }
-        return;
-      }
-
-      if (!resource.active) return;
-
-      this.sessions.forEach(({ body }, sessionId) => {
-        if (resource.carriedBy) return;
-        if (!ROLE_CONFIG[body.role].canCarry || body.hp <= 0) return;
-
-        const player = this.state.players.get(sessionId);
-        if (!player || player.carrying) return;
-
-        if (isInPickupRange(body, resource)) {
-          resource.carriedBy = sessionId;
-          player.carrying = true;
-        }
-      });
-    });
-  }
-
-  private checkDashHits(attackerSessionId: string, attackerSession: PlayerSession) {
-    const attacker = attackerSession.body;
-    if (attacker.hp <= 0) return;
-
-    const attackerTeam = this.getPlayerTeam(attackerSessionId);
-    if (!attackerTeam) return;
-
-    const targets: CombatTarget[] = [];
-    for (const [sessionId, { body }] of this.sessions) {
-      const team = this.getPlayerTeam(sessionId);
-      if (team) targets.push({ sessionId, body, team });
-    }
-
-    const hits = findDashHitTargets(
-      attackerSessionId,
-      attacker,
-      attackerTeam,
-      targets,
-      attackerSession.dashHits,
-    );
-
-    for (const { sessionId, body: target } of hits) {
-      attackerSession.dashHits.add(sessionId);
-      target.hp -= attacker.damage;
-
-      const targetPlayer = this.state.players.get(sessionId);
-      if (targetPlayer) targetPlayer.hitSeq++;
-
-      if (target.hp <= 0) {
-        target.respawnTimer = RESPAWN_TIME;
-        target.vx = 0;
-        target.vy = 0;
-
-        if (targetPlayer) {
-          targetPlayer.hp = 0;
-          targetPlayer.alive = false;
-        }
-
-        if (targetPlayer?.role === "king") {
-          if (attackerTeam === "blue") this.state.blueScore++;
-          else this.state.goldScore++;
-          this.checkVictory();
-        }
-      }
-    }
-  }
-
-  private checkVictory() {
-    const victory = evaluateVictory(
-      this.state.blueScore,
-      this.state.goldScore,
-      this.state.blueResources,
-      this.state.goldResources,
-    );
-    if (!victory) return;
-
-    this.state.winner = victory.winner;
-    this.state.winCondition = victory.condition;
-    this.state.phase = "gameover";
-    this.gameoverMs = GAMEOVER_DURATION_MS;
-    this.updateMetadata();
-  }
-
-  private updateGameover(dtMs: number) {
-    const tick = tickTimer(this.gameoverMs, dtMs);
-    this.gameoverMs = tick.remainingMs;
-    if (tick.finished) {
-      this.resetToLobby();
-    }
-  }
-
-  private resetToLobby() {
-    this.state.phase = "lobby";
-    this.state.winner = "";
-    this.state.winCondition = "";
-    this.state.countdown = 0;
-    this.state.blueScore = 0;
-    this.state.goldScore = 0;
-    this.state.blueResources = 0;
-    this.state.goldResources = 0;
-    this.resetResources();
-    this.updateMetadata();
-
-    this.state.players.forEach((player) => {
-      const role = decodeRole(player.role);
-      const cfg = ROLE_CONFIG[role];
-
-      player.ready = false;
-      player.alive = true;
-      player.hp = cfg.hp;
-      player.maxHp = cfg.hp;
-      player.carrying = false;
-
-      const session = this.sessions.get(player.id);
-      if (session) {
-        const body = session.body;
-        body.x = body.spawnX;
-        body.y = body.spawnY;
-        body.vx = 0;
-        body.vy = 0;
-        body.hp = body.maxHp;
-        body.respawnTimer = 0;
-        body.attackCooldown = 0;
-        body.dashTimer = 0;
-        session.dashHits.clear();
-        session.wasDashing = false;
-        this.syncPlayerBody(player, body);
-        player.alive = true;
-        player.carrying = false;
-      }
-    });
-  }
-
-  private respawnPlayer(sessionId: string) {
-    const body = this.sessions.get(sessionId)?.body;
-    const player = this.state.players.get(sessionId);
-    if (!body || !player) return;
-
-    body.x = body.spawnX;
-    body.y = body.spawnY;
-    body.vx = 0;
-    body.vy = 0;
-    body.hp = body.maxHp;
-    body.respawnTimer = 0;
-    body.onGround = false;
-
-    this.syncPlayerBody(player, body);
-    player.alive = true;
-  }
+function payloadField(message: unknown, field: string): unknown {
+  if (typeof message !== "object" || message === null) return undefined;
+  return (message as Record<string, unknown>)[field];
 }

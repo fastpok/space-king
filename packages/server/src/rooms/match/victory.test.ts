@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { KING_KILLS_TO_WIN, RESOURCE_WIN_SCORE } from "@space-king/shared";
+import { describe, expect, it } from "vitest";
 import { evaluateVictory } from "./victory.js";
 
 describe("evaluateVictory", () => {

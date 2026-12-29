@@ -1,10 +1,5 @@
+import { BASE_ZONE_WIDTH, createBody, FLOOR_TOP_Y, MAP_WIDTH } from "@space-king/shared";
 import { describe, expect, it } from "vitest";
-import {
-  BASE_ZONE_WIDTH,
-  FLOOR_TOP_Y,
-  MAP_WIDTH,
-  createBody,
-} from "@space-king/shared";
 import { isInPickupRange, isInsideTeamBase } from "./resources.js";
 
 function standingBody(teamX: number) {

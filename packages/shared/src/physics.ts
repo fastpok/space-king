@@ -1,17 +1,17 @@
 import {
-  TILE_SIZE,
-  GRAVITY,
+  ATTACK_COOLDOWN,
+  DASH_DURATION_MS,
+  DASH_SPEED,
   FLY_THRUST,
+  GRAVITY,
+  MAP_HEIGHT,
+  MAP_WIDTH,
   MAX_ASCEND_SPEED,
   MAX_FALL_SPEED,
-  DASH_SPEED,
-  DASH_DURATION_MS,
-  ATTACK_COOLDOWN,
-  MAP_WIDTH,
-  MAP_HEIGHT,
+  TILE_SIZE,
 } from "./constants.js";
-import { ROLE_CONFIG, type RoleKey } from "./roles.js";
 import type { MapData } from "./map.js";
+import { ROLE_CONFIG, type RoleKey } from "./roles.js";
 
 export interface EntityBody {
   id: string;
@@ -36,11 +36,19 @@ export interface EntityBody {
   spawnY: number;
 }
 
-export function createBody(id: string, x: number, y: number, role: RoleKey = "soldier"): EntityBody {
+export function createBody(
+  id: string,
+  x: number,
+  y: number,
+  role: RoleKey = "soldier",
+): EntityBody {
   const cfg = ROLE_CONFIG[role];
   return {
-    id, x, y,
-    vx: 0, vy: 0,
+    id,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
     width: cfg.hitboxW,
     height: cfg.hitboxH,
     onGround: false,
@@ -66,6 +74,20 @@ export interface PhysicsInput {
   attack: boolean;
 }
 
+// Predicate shared by physics and the server so both agree on exactly which
+// tick starts a dash (including a dash immediately cancelled by landing).
+export function canStartDash(body: EntityBody, input: PhysicsInput | null): boolean {
+  if (!input) return false;
+  const cfg = ROLE_CONFIG[body.role];
+  return (
+    cfg.canAttack &&
+    input.attack &&
+    !body.onGround &&
+    body.dashTimer <= 0 &&
+    body.attackCooldown <= 0
+  );
+}
+
 export function applyInput(body: EntityBody, input: PhysicsInput): void {
   if (input.left) {
     body.vx = -body.moveSpeed;
@@ -84,7 +106,7 @@ export function applyInput(body: EntityBody, input: PhysicsInput): void {
     body.vy = cfg.jumpVelocity;
   }
 
-  if (cfg.canAttack && input.attack && !body.onGround && body.dashTimer <= 0 && body.attackCooldown <= 0) {
+  if (canStartDash(body, input)) {
     body.dashTimer = DASH_DURATION_MS;
     body.attackCooldown = ATTACK_COOLDOWN;
   }
@@ -138,7 +160,12 @@ export function stepPhysics(body: EntityBody, map: MapData, dt: number): void {
 // body always keeps falling/dashing/thrusting under existing state even on
 // a tick with no fresh input (e.g. the server's input queue underran); only
 // applyInput needs a concrete input to run at all.
-export function stepBody(body: EntityBody, map: MapData, input: PhysicsInput | null, dt: number): void {
+export function stepBody(
+  body: EntityBody,
+  map: MapData,
+  input: PhysicsInput | null,
+  dt: number,
+): void {
   if (input) applyInput(body, input);
   stepPhysics(body, map, dt);
 }

@@ -19,7 +19,7 @@ which rules keep the two simulations in agreement.
           │                                        ▼
 ┌─────────┴───────────────────────────────────────────────────────┐
 │  Colyseus server (Node.js)                                      │
-│  Express (/rooms) + GameRoom                                    │
+│  Express (/rooms) + GameRoom (adapter) → MatchEngine (rules)    │
 │  fixed 60 Hz loop → shared physics → combat → resources → win   │
 └─────────────────────────────┬───────────────────────────────────┘
                               │ imports
@@ -50,15 +50,19 @@ space-king/
 │   │   ├── roles.ts              # ROLE_CONFIG, RoleKey, decodeRole
 │   │   ├── schema.ts             # Colyseus schemas
 │   │   ├── physics.ts            # EntityBody + deterministic simulation
+│   │   ├── playerBody.ts         # body ↔ schema mirror, role/reset helpers
 │   │   ├── map.ts                # dock rectangles → MapData, bases, spawns
 │   │   ├── physics.test.ts
+│   │   ├── playerBody.test.ts
 │   │   ├── roles.test.ts
 │   │   └── map.test.ts
 │   ├── server/src/
 │   │   ├── index.ts              # Colyseus bootstrap + /rooms endpoint
 │   │   └── rooms/
-│   │       ├── GameRoom.ts       # lifecycle, state/networking, wiring
-│   │       └── match/            # pure match rules + unit tests
+│   │       ├── GameRoom.ts       # thin Colyseus adapter (messages/inputs)
+│   │       └── match/            # headless match engine + rule helpers
+│   │           ├── MatchEngine.ts # schedule, players, phases, rules
+│   │           ├── MatchEngine.test.ts
 │   │           ├── session.ts    # PlayerSession (body, dash tracking)
 │   │           ├── combat.ts     # blade-zone hit detection
 │   │           ├── resources.ts  # pickup range + base delivery
@@ -150,7 +154,21 @@ Simulation is split for testability:
   both sides. `null`/missing input means "keep applying existing state"
   (used in tests and as a defensive fallback).
 
-### 3.5 `map.ts`
+### 3.5 `playerBody.ts`
+
+One module owns the `EntityBody` ↔ `PlayerSchema` contract:
+
+- `SYNCED_FIELDS` — the single list of physics fields mirrored across the
+  network; `writeBodyToPlayer(body, player)` (server) and
+  `readPlayerIntoBody(player, body)` (client prediction) both iterate it, so
+  adding a field updates both sides at once.
+- `applyRole(body, role)` — copies stats (HP, damage, speed, hitbox) from
+  `ROLE_CONFIG` onto a body.
+- `resetBody(body)` — returns a body to its spawn with full HP and clears
+  momentum, thrust, cooldowns, dash and respawn timers; used on match start,
+  respawn and lobby reset.
+
+### 3.6 `map.ts`
 
 Orbital Shipyard is built from the blue `leftDocks` rectangles, mirrored into
 `DOCKS.gold`, plus the floor strip. `buildLevelMap` turns those rectangles
@@ -168,38 +186,51 @@ Creates a Colyseus `Server` with `WebSocketTransport`, registers the room type
 `"game"`, and serves `GET /rooms` from the matchmaker (room id, client count,
 max clients, metadata). Listens on `PORT` or 2567.
 
-### 4.2 `GameRoom.ts`
+### 4.2 `GameRoom.ts` and `MatchEngine.ts`
 
-`GameRoom` owns the match lifecycle, networked state and networking hooks.
-Pure rules (combat hitboxes, resource delivery/pickup, victory evaluation,
-timer math) are extracted into `rooms/match/` so they can be unit-tested
-without a room instance.
+The server has two layers:
 
-**Lifecycle**
+- **`MatchEngine`** (`rooms/match/MatchEngine.ts`) — deep, headless module that
+  owns the entire match: players, sessions, team counts, phase timers,
+  resources, combat, scoring, victory and reset. Its interface is
+  `addPlayer(id)`, `removePlayer(id)`, `command(id, MatchCommand)`,
+  `step(dtMs, nextInput)` and `snapshot()`, plus the readonly
+  `state: GameRoomState`. It uses the Colyseus schema objects as plain state,
+  so tests drive it directly without a room or browser.
+- **`GameRoom`** — thin Colyseus adapter. It creates the engine, assigns
+  `this.state = engine.state`, owns the `defineInput(MoveInput)` buffer,
+  translates wire messages into engine commands, feeds buffered inputs into
+  `engine.step(dtMs, id => inputs.get(id)?.next() ?? null)`, and mirrors
+  `snapshot()` into room metadata.
 
-- `onCreate` — initializes state, map, max clients (8), resources and metadata;
-  registers message handlers; defines the `MoveInput` channel via
-  `defineInput`; configures `setFixedTimestep(..., 60)` and
-  `setPatchRate(SNAPSHOT_RATE)` (20 Hz).
-- `onJoin` — rejects joins during `gameover`; assigns the smaller team; creates
-  a `PlayerSchema`; spawns a body/session immediately in `lobby`, or marks the
-  player `pending` (no body, `alive = false`) when joining mid-match.
-- `onLeave` — removes player, body/session, decrements team count, updates
-  metadata.
+**Lifecycle (GameRoom)**
+
+- `onCreate` — creates `MatchEngine`, max clients (8), metadata; registers
+  message handlers; defines the `MoveInput` channel via `defineInput`;
+  configures `setFixedTimestep(..., 60)` and `setPatchRate(SNAPSHOT_RATE)`
+  (20 Hz).
+- `onJoin` — delegates to `engine.addPlayer`; the engine rejects joins during
+  `gameover`, assigns the smaller team, spawns a body/session immediately in
+  `lobby`, or marks the player `pending` (no body, `alive = false`) when
+  joining mid-match.
+- `onLeave` — delegates to `engine.removePlayer` (player, body/session, team
+  count).
 
 **State pairing**
 
-`state.players` (networked) and the private `sessions` map (simulation) are
-parallel structures keyed by `sessionId`. A `PlayerSession` bundles the body,
-the per-dash `dashHits` set and the `wasDashing` edge flag. Pending players
-have a `PlayerSchema` but no session.
+`state.players` (networked) and the engine's private `sessions` map
+(simulation) are parallel structures keyed by `sessionId`. A `PlayerSession`
+bundles the body, the per-dash `dashHits` set and the `wasDashing` edge flag.
+Pending players have a `PlayerSchema` but no session.
 
 **Messages**
 
-| Message | Effect |
+`GameRoom` validates wire types and forwards to `engine.command`:
+
+| Message | Command effect |
 |---|---|
 | `ready` | Lobby-only; sets the player's boolean `ready` flag. Starting ignores it (see `NET-1`). |
-| `selectRole` | Validates role and enforces one King per team; allowed in lobby or while pending. |
+| `selectRole` | Validates role and enforces one King per team; allowed in lobby or while pending; applies role stats to the body. |
 | `selectTeam` | Switches team, adjusts counts, demotes a conflicting King, moves spawn point; allowed in lobby or while pending. |
 | `startGame` | Lobby-only; starts the countdown. Does **not** check ready state. |
 | `confirmJoin` | Late joiner locks in team/role and gets a body/session. |
@@ -207,40 +238,43 @@ have a `PlayerSchema` but no session.
 Player movement/attack input is not a message handler: it uses the Colyseus
 0.18 `defineInput(MoveInput)` input channel, consumed once per fixed tick.
 
-**Phases**
+**Phases (MatchEngine)**
 
 - `lobby` — no simulation.
-- `countdown` — `countdownMs` ticks down; then `startGame()` applies the final
-  team/role stats to bodies, revives everyone, resets scores/resources, and
-  enters `playing`.
-- `playing` — `gameLoop` runs on the framework's fixed 60 Hz timestep:
-  `updateGameplay(dt)` steps alive bodies, resolves dash hits and updates
-  resources.
+- `countdown` — `countdownMs` ticks down; then `beginMatch()` applies the final
+  team/role stats to bodies, resets bodies/scores/resources, and enters
+  `playing`.
+- `playing` — `step` runs gameplay: alive bodies step, dash hits resolve,
+  resources update.
 - `gameover` — waits five seconds via `tickTimer`, then `resetToLobby()`.
 
 **Per-tick gameplay** (`updateGameplay`)
 
 1. Skip bodies waiting to respawn; decrement their timer and sync the schema
    so clients can show the death state.
-2. Consume one buffered input with `this.inputs.get(sessionId).next()`; an
-   empty tick synthesizes all-false input via `defineInput({ idle: true })`.
+2. Consume one input from the `nextInput(sessionId)` callback (the adapter's
+   buffer returns idle all-false input on gaps via `defineInput({ idle: true })`).
 3. `stepBody(...)`.
 4. On dash start: clear the dash hit set and bump `attackSeq`.
 5. While dashing: `checkDashHits` against the blade zone below the feet,
    excluding self, dead players, same team, and targets already hit this dash.
    A lethal hit sets the respawn timer; a King kill increments the attacker's
    team score and calls `checkVictory`.
-6. Mirror the complete body state into the networked player through
-   `syncPlayerBody`; the client's reconciler adopts those fields on each ack.
+6. Mirror the complete body state into the networked player through the shared
+   `writeBodyToPlayer`; the client's reconciler adopts those fields via
+   `readPlayerIntoBody` on each ack.
 7. `updateResources()` — carried resources follow their carrier, delivery is an
    AABB overlap with the base footprint, pickup is a radius check limited to
    `canCarry` roles.
 
 **Victory / reset**
 
-`checkVictory()` evaluates military first, then economic, flips the room to
-`gameover`, and records winner/condition. `resetToLobby()` clears scores and
-resources, un-readies everyone, and returns bodies to spawns.
+`checkVictory()` evaluates military first, then economic, flips the phase to
+`gameover`, and records winner/condition. Victory is terminal for the tick:
+remaining combat/resource processing stops once the phase leaves `playing`.
+`resetToLobby()` clears scores and resources, un-readies everyone, re-applies
+role stats and resets bodies to spawns; pending late joiners who never
+confirmed become normal lobby players with a body/session.
 
 ## 5. Client package
 
@@ -301,8 +335,9 @@ The largest client file; responsibilities:
 - **HUD / game over** — team progress labels and the winner panel.
 
 Scene re-entry cleanup happens on `shutdown`: the input manager is destroyed,
-the room state listener is removed, `Predict` is disposed, and
-`children.removeAll(true)` clears all scene objects.
+the room state listener is removed, the `attachAll` detacher is called, `Predict`
+is disposed, and `children.removeAll(true)` clears all scene objects and display
+maps.
 
 ### 5.4 Animation pipeline
 
@@ -391,7 +426,9 @@ Client (`GameScene`):
   sprites through `predict.value(player, "x" | "y")`.
 - `PlayerSchema` mirrors the full physics state (`vx`, `onGround`, `dashTimer`,
   `attackCooldown`, `facingRight`, `respawnTimer`, hitbox dimensions, spawn
-  points), not just position. `GameRoom.syncPlayerBody` is the single writer.
+  points), not just position. The shared `playerBody.ts` module is the single
+  place defining that field list: `writeBodyToPlayer` writes it on the server
+  and `readPlayerIntoBody` reads it on the client.
 
 Not adopted yet: `allowRewindState()` and server-side lag compensation for dash
 hits. The dash hitbox is generous enough that the current authoritative check
@@ -431,8 +468,10 @@ See [deploy.md](./deploy.md) for the full production and LAN setup.
 
 ## 9. Known architectural limitations
 
-- `PlayerSchema` defaults (`hp = 3`) no longer match the 1 HP design.
 - No reconnect/resume, no spectator mode, no server-side bot framework.
-- Playwright covers the menu, prediction, dash-attack and a two-client late join. Multiplayer combat, pickup/delivery and reset still need headless `GameRoom` integration coverage (`TD-5`).
+- Match rules are covered headlessly through `MatchEngine`; Playwright covers
+  the menu, prediction, dash-attack and a two-client late join. `GameRoom`'s
+  Colyseus wiring itself is exercised through the E2E flows rather than a
+  dedicated room-level integration suite.
 
 These are tracked as actionable items in [tasks.md](./tasks.md).

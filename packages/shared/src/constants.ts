@@ -11,7 +11,7 @@ export const MAX_FALL_SPEED = 380;
 
 // Attack is a downward dash: vy is pinned to DASH_SPEED for DASH_DURATION_MS.
 // The hitbox is a "blade" zone below the body's feet (width = body width,
-// height = ATTACK_HITBOX_REACH), not the body itself (see GameRoom's
+// height = ATTACK_HITBOX_REACH), not the body itself (see MatchEngine's
 // dash-hit tracking).
 export const DASH_SPEED = 500;
 export const DASH_DURATION_MS = 350;
@@ -73,7 +73,7 @@ export const TILE_SIZE = 16;
 // Fixed pool, no respawn: the map starts with exactly RESOURCE_COUNT
 // resources and never spawns more -- a delivered resource is gone for the
 // rest of the match, and one dropped by a killed carrier just stays where it
-// fell (see GameRoom.updateResources).
+// fell (see MatchEngine.updateResources).
 export const RESOURCE_COUNT = 4;
 export const RESOURCE_WIN_SCORE = 3;
 export const RESOURCE_PICKUP_RADIUS = 20;

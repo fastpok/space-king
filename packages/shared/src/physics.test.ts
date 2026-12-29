@@ -1,8 +1,15 @@
-import { describe, it, expect } from "vitest";
-import { createBody, applyInput, stepPhysics, stepBody, type EntityBody } from "./physics.js";
-import { ROLE_CONFIG } from "./roles.js";
-import { GRAVITY, MAX_FALL_SPEED, MAX_ASCEND_SPEED, DASH_SPEED, WORKER_JUMP_VELOCITY, TILE_SIZE } from "./constants.js";
+import { describe, expect, it } from "vitest";
+import {
+  DASH_SPEED,
+  GRAVITY,
+  MAX_ASCEND_SPEED,
+  MAX_FALL_SPEED,
+  TILE_SIZE,
+  WORKER_JUMP_VELOCITY,
+} from "./constants.js";
 import type { MapData } from "./map.js";
+import { applyInput, createBody, stepBody, stepPhysics } from "./physics.js";
+import { ROLE_CONFIG } from "./roles.js";
 
 const NO_INPUT = { left: false, right: false, jump: false, attack: false };
 

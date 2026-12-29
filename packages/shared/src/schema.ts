@@ -1,4 +1,5 @@
-import { Schema, MapSchema, type } from "@colyseus/schema";
+import { MapSchema, Schema, type } from "@colyseus/schema";
+import { ROLE_CONFIG } from "./roles.js";
 
 export class PlayerSchema extends Schema {
   @type("string") id = "";
@@ -6,8 +7,8 @@ export class PlayerSchema extends Schema {
   @type("string") role = "soldier";
   @type("number") x = 0;
   @type("number") y = 0;
-  @type("number") hp = 3;
-  @type("number") maxHp = 3;
+  @type("number") hp: number = ROLE_CONFIG.soldier.hp;
+  @type("number") maxHp: number = ROLE_CONFIG.soldier.hp;
   @type("boolean") alive = true;
   @type("boolean") ready = false;
   @type("number") vy = 0;
@@ -52,9 +53,7 @@ export class ResourceSchema extends Schema {
 }
 
 export class GameRoomState extends Schema {
-  // @ts-ignore Type instantiation is excessively deep
   @type({ map: PlayerSchema }) players = new MapSchema<PlayerSchema>();
-  // @ts-ignore Type instantiation is excessively deep
   @type({ map: ResourceSchema }) resources = new MapSchema<ResourceSchema>();
   @type("number") blueScore = 0;
   @type("number") goldScore = 0;

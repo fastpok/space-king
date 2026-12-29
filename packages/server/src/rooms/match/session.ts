@@ -6,7 +6,7 @@ export interface PlayerSession {
   body: EntityBody;
   // Targets already hit by the current dash, so one dash can't multi-hit the
   // same target across ticks. Cleared (not reallocated) each time a new dash
-  // starts -- see GameRoom.updateGameplay.
+  // starts -- see MatchEngine.updateGameplay.
   dashHits: Set<string>;
   wasDashing: boolean;
 }

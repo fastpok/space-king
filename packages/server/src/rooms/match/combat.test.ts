@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
 import { createBody, type EntityBody } from "@space-king/shared";
-import { findDashHitTargets, type CombatTarget } from "./combat.js";
+import { describe, expect, it } from "vitest";
+import { type CombatTarget, findDashHitTargets } from "./combat.js";
 
 function bodyAt(id: string, x: number, y: number): EntityBody {
   return createBody(id, x, y, "soldier");

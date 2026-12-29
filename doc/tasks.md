@@ -59,11 +59,6 @@ kept only as a compressed "Done" record at the bottom.
   settings.
   _Done when:_ volume changes apply immediately and survive reload.
 
-- [ ] **BUG-1 · P1 — Fix schema HP defaults**
-  `PlayerSchema.hp`/`maxHp` default to `3`, inherited from the old HP system,
-  while every current role has 1 HP. Align defaults with the actual design.
-  _Done when:_ a fresh schema cannot report a value the game rules never use.
-
 - [x] **TD-1 · P1 — Update the stale Testing section in `AGENTS.md`**
   It still claims there is no test framework. Document Vitest, `pnpm test`, the
   existing suites, and what is not covered.
@@ -102,11 +97,6 @@ kept only as a compressed "Done" record at the bottom.
   in menus, lobby and the room list.
   _Done when:_ a match can be played without a keyboard on a phone in landscape.
 
-- [ ] **UI-4 · P2 — Gamepad controls**
-  Add standard Gamepad API mapping for movement, jump/fly and dive (enable
-  `input.gamepad` in the Phaser config).
-  _Done when:_ a match can be played with a standard gamepad without a keyboard.
-
 - [ ] **GAME-5 · P2 — Spectator / late-join polish**
   Spectator mode for eliminated or waiting players, and a clearer late-join
   experience during a running match.
@@ -117,15 +107,6 @@ kept only as a compressed "Done" record at the bottom.
   _Done when:_ results survive a server restart and are visible to players.
 
 ## Bugs and tech debt
-
-- [ ] **TD-5 · P2 — Server and integration tests**
-  Add tests for phase transitions, ready/start, role limits, dash hits, King
-  kills, resource pickup/delivery, victory, and reset. Consider a headless
-  room harness.
-  _Progress:_ combat, resources, victory and phase-timer rules now have unit
-  tests; the remaining gap is a headless `GameRoom` harness for lifecycle,
-  ready/start, pickup/delivery and reset.
-  _Done when:_ `GameRoom`'s core rules are covered without a browser.
 
 ## Done
 
@@ -172,6 +153,13 @@ this file; full detail remains in git history.
   coordinates.
 - [x] **GameRoom split** — input/session, combat, resources, victory and phase
   timers extracted to `rooms/match/*` with narrow interfaces.
+- [x] **TD-5 · Headless MatchEngine** — all match lifecycle and rule transitions
+  moved behind a headless `MatchEngine` interface with `GameRoom` as a thin
+  Colyseus adapter; tests cover join/leave, ready/start, role limits, late
+  join, King kills, military/economic victory, pickup/delivery and reset.
+- [x] **BUG-1 · Shared player body contract** — `EntityBody` ↔ `PlayerSchema`
+  sync and body resets live in `shared/src/playerBody.ts`; schema HP defaults
+  derive from `ROLE_CONFIG`.
 - [x] **CI** — GitHub Actions runs install, type-check, tests and the full build
   on every push/pull request, plus a Playwright E2E job.
 - [x] **E2E tests** — Playwright uses pointer and keyboard input for menus,
