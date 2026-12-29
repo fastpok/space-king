@@ -32,6 +32,14 @@
       "source": "phaserjs/phaser",
       "sourceType": "github"
     },
+    "codebase-design": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "installMode": "copy",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "colyseus": {
       "commit": "9e3ce1326a057f7f1edb71330e1cbb731b9e9536",
       "computedHash": "241e3318437d42ab6ee8faeedf4c03dee323e327892fc4f7a4c543858c6d76ea",
@@ -118,6 +126,14 @@
       "installMode": "copy",
       "skillPath": "skills/groups-and-containers/SKILL.md",
       "source": "phaserjs/phaser",
+      "sourceType": "github"
+    },
+    "improve-codebase-architecture": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "computedHash": "a29257203a34853650b57382c47021713d7124401f57e8c7c7e5347a0fbd9455",
+      "installMode": "copy",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "mattpocock/skills",
       "sourceType": "github"
     },
     "input-keyboard-mouse-touch": {

@@ -26,13 +26,14 @@ pnpm run type-check
 pnpm run build
 ```
 
-Do not start servers/processes in the background without user confirmation.
-Do not use `pkill`, `killall`, or SIGTERM on project processes.
+Do not start servers/processes in the background without user confirmation,
+except the dev servers explicitly described in `AGENTS.md` for Playwright MCP
+testing. Do not use `pkill`, `killall`, or SIGTERM on project processes.
 
 ## Non-negotiable invariants
 
 1. **The server is authoritative.** Gameplay results, combat, scoring, and
-   victory are decided in `GameRoom`; client prediction is only for feel.
+   victory are decided in `MatchEngine`; client prediction is only for feel.
 2. **Gameplay physics lives in `shared`.** Server and client must call the same
    `applyInput` / `stepPhysics` / `stepBody` from `packages/shared/src/physics.ts`.
    Do not use Phaser Arcade or Matter physics for game movement/collision.
@@ -42,7 +43,8 @@ Do not use `pkill`, `killall`, or SIGTERM on project processes.
    `decodeRole()` for values crossing the network.
 4. **Keep `state.players` and the private `sessions` map paired.** Creating or
    removing one without the other breaks simulation, late join, or cleanup.
-   Pending late joiners intentionally have a player row but no body/session.
+   Pending late joiners intentionally have a player row but no body/session
+   until `confirmJoin` (or the next lobby reset).
 5. **Physics changes require matching tests.** `physics.test.ts` and
    `roles.test.ts` are the safety net; add cases for new behavior.
 6. **Clean up scenes.** Remove room listeners, input listeners, and tweens on
@@ -66,11 +68,13 @@ Do not use `pkill`, `killall`, or SIGTERM on project processes.
 | Change | Location |
 |---|---|
 | Balance, speeds, timers, hitbox sizes | `packages/shared/src/constants.ts` |
-| Role stats/capabilities, King limit | `packages/shared/src/roles.ts` + `GameRoom.selectRole` |
+| Role stats/capabilities, King limit | `packages/shared/src/roles.ts` + `MatchEngine.command("selectRole")` |
+| Body ↔ schema mirror/reset helpers | `packages/shared/src/playerBody.ts` |
 | Movement, flight, jump, dash, collision | `packages/shared/src/physics.ts` |
 | Map geometry, tiles, floor height | `packages/shared/src/map.ts` |
 | Networked fields | `packages/shared/src/schema.ts` |
-| Match phases, combat, resources, victory | `packages/server/src/rooms/GameRoom.ts` |
+| Match phases, combat, resources, victory | `packages/server/src/rooms/match/MatchEngine.ts` |
+| Colyseus adapter (messages, input buffer, metadata) | `packages/server/src/rooms/GameRoom.ts` |
 | Client prediction / interpolation / HUD | `packages/client/src/scenes/GameScene.ts` |
 | Lobby flow, team/role picker | `packages/client/src/scenes/LobbyScene.ts` |
 | Animation choice / facing / hit flash | `packages/client/src/anims/animationDirector.ts` |
@@ -79,8 +83,7 @@ Do not use `pkill`, `killall`, or SIGTERM on project processes.
 | Settings/debug toggles | `packages/client/src/settings.ts` |
 | Theme, typography, UI components | `packages/client/src/ui/` |
 
-Resource spawn points currently live in `GameRoom` and are a known tech-debt
-item (`TD-4` in `doc/tasks.md`).
+Resource spawn points live in `packages/shared/src/map.ts` (`RESOURCE_SPAWNS`).
 
 ## Adding a role (checklist)
 
@@ -94,10 +97,10 @@ item (`TD-4` in `doc/tasks.md`).
 
 ## Testing expectations
 
-- Pure shared logic and `animationDirector` are unit-tested. Add tests when
-  changing them.
-- `GameRoom` has no integration tests; extract pure helpers when adding
-  match-rule logic so it can be tested.
+- Pure shared logic, `playerBody`, `animationDirector` and the headless
+  `MatchEngine` are unit-tested. Add tests when changing match rules.
+- `GameRoom` is a thin Colyseus adapter; keep new rules in `MatchEngine` so
+  they stay testable without a room or browser.
 - Manual check in the browser at `http://localhost:3000` for rendering/feel.
 
 ## Repo conventions
