@@ -1,7 +1,7 @@
 import Phaser from "phaser";
+import { type GameSettings, getSettings, setSetting } from "../settings";
+import { COLORS, Label, Panel, ToggleRow } from "../ui";
 import { menuFrame, row, section } from "../ui/menuBackdrop";
-import { getSettings, setSetting, type GameSettings } from "../settings";
-import { Label, Panel, ToggleRow, COLORS } from "../ui";
 
 const rows: [keyof GameSettings, string, string][] = [
   ["showFps", "FPS COUNTER", "Show frames per second."],

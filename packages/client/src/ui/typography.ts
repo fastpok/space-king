@@ -1,12 +1,9 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import { COLORS, FONT_FAMILY, FONT_SIZES } from "./theme";
 
 export type TextVariant = "title" | "heading" | "body" | "button" | "caption";
 
-const VARIANT_STYLE: Record<
-  TextVariant,
-  { size: number; color: string; bold: boolean }
-> = {
+const VARIANT_STYLE: Record<TextVariant, { size: number; color: string; bold: boolean }> = {
   title: { size: FONT_SIZES.title, color: COLORS.gold, bold: true },
   heading: { size: FONT_SIZES.heading, color: COLORS.gold, bold: true },
   body: { size: FONT_SIZES.body, color: COLORS.text, bold: false },
@@ -15,9 +12,13 @@ const VARIANT_STYLE: Record<
 };
 
 export function ensureFontsLoaded(): Promise<void> {
-  return (document as Document & {
-    fonts: FontFaceSet;
-  }).fonts.load(`16px ${FONT_FAMILY}`).then(() => undefined);
+  return (
+    document as Document & {
+      fonts: FontFaceSet;
+    }
+  ).fonts
+    .load(`16px ${FONT_FAMILY}`)
+    .then(() => undefined);
 }
 
 export function styleFor(

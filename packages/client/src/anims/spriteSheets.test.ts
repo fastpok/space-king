@@ -13,8 +13,8 @@ function readPngSize(path: string): { width: number; height: number } {
 describe("character sprite sheets", () => {
   it("registers each of the 28 clips once", () => {
     expect(CHARACTER_SHEETS).toHaveLength(28);
-    expect(new Set(CHARACTER_SHEETS.map(sheet => sheet.animationKey)).size).toBe(28);
-    expect(new Set(CHARACTER_SHEETS.map(sheet => sheet.path)).size).toBe(28);
+    expect(new Set(CHARACTER_SHEETS.map((sheet) => sheet.animationKey)).size).toBe(28);
+    expect(new Set(CHARACTER_SHEETS.map((sheet) => sheet.path)).size).toBe(28);
   });
 
   it.each(CHARACTER_SHEETS.map((sheet) => [sheet.key, sheet] as const))(

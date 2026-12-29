@@ -1,10 +1,44 @@
 import { expect, type Page } from "@playwright/test";
 
+interface E2ePlayer {
+  ready?: boolean;
+  role?: string;
+  pending?: boolean;
+  x: number;
+  vx: number;
+  attackSeq: number;
+}
+
+interface E2eRoom {
+  roomId: string;
+  sessionId: string;
+  state: {
+    phase: string;
+    players: {
+      size: number;
+      get(id: string): E2ePlayer | undefined;
+    };
+  };
+}
+
+export interface E2eScene {
+  events: { once(event: string, callback: () => void): void };
+  children: {
+    list: Array<{ name?: string; texture?: { key: string }; items?: unknown[] }>;
+    getByName(name: string): unknown;
+  };
+  room: E2eRoom;
+  predicting?: boolean;
+  world?: { body: { x: number } };
+  inputHandle?: { tickRate?: number; lastProcessed?: number; sentCount?: number };
+  playerDisplays?: { size: number };
+}
+
 export interface GameWindow extends Window {
   __PHASER_GAME__: {
     scene: {
       isActive: (key: string) => boolean;
-      getScene: (key: string) => any;
+      getScene: (key: string) => E2eScene;
     };
   };
 }
@@ -37,7 +71,11 @@ export async function openMenu(page: Page): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(() =>
-        Boolean((window as unknown as GameWindow).__PHASER_GAME__?.scene.getScene("MenuScene")?.children?.getByName("PLAY")),
+        Boolean(
+          (window as unknown as GameWindow).__PHASER_GAME__?.scene
+            .getScene("MenuScene")
+            ?.children?.getByName("PLAY"),
+        ),
       ),
     )
     .toBe(true);
@@ -60,7 +98,9 @@ export async function enterGame(page: Page): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const lobby = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("LobbyScene");
+        const lobby = (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene(
+          "LobbyScene",
+        );
         return Boolean(lobby.room && lobby.room.state.players.size > 0);
       }),
     )

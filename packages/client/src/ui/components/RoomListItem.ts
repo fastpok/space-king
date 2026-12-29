@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import { Label } from "./Label";
-import { COLORS, PLATE } from "../theme";
 import { isTouchDevice } from "../../input/device";
+import { COLORS, PLATE } from "../theme";
+import { Label } from "./Label";
 
 export interface RoomInfo {
   roomId: string;
@@ -23,8 +23,15 @@ export class RoomListItem extends Phaser.GameObjects.Container {
       bg,
       new Label(scene, -340, 0, room.roomId.slice(0, 8)).setOrigin(0, 0.5),
       new Label(scene, -108, 0, phase.toUpperCase(), "body", COLORS.secondary).setOrigin(0, 0.5),
-      new Label(scene, 116, 0, count + " / " + room.maxClients),
-      new Label(scene, 332, 0, open ? "JOIN >" : full ? "FULL" : "ENDED", "button", COLORS.gold).setOrigin(1, 0.5),
+      new Label(scene, 116, 0, `${count} / ${room.maxClients}`),
+      new Label(
+        scene,
+        332,
+        0,
+        open ? "JOIN >" : full ? "FULL" : "ENDED",
+        "button",
+        COLORS.gold,
+      ).setOrigin(1, 0.5),
     ]);
     this.setSize(720, height);
     if (open) {

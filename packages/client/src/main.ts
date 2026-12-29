@@ -1,14 +1,14 @@
+import { MAP_HEIGHT, MAP_WIDTH } from "@space-king/shared";
 import Phaser from "phaser";
-import { MAP_WIDTH, MAP_HEIGHT } from "@space-king/shared";
-import { MenuScene } from "./scenes/MenuScene";
-import { BootScene } from "./scenes/BootScene";
-import { LobbyScene } from "./scenes/LobbyScene";
-import { GameScene } from "./scenes/GameScene";
-import { FpsScene } from "./scenes/FpsScene";
-import { SettingsScene } from "./scenes/SettingsScene";
-import { RulesScene } from "./scenes/RulesScene";
-import { loadSettings } from "./settings";
 import { isTouchDevice } from "./input/device";
+import { BootScene } from "./scenes/BootScene";
+import { FpsScene } from "./scenes/FpsScene";
+import { GameScene } from "./scenes/GameScene";
+import { LobbyScene } from "./scenes/LobbyScene";
+import { MenuScene } from "./scenes/MenuScene";
+import { RulesScene } from "./scenes/RulesScene";
+import { SettingsScene } from "./scenes/SettingsScene";
+import { loadSettings } from "./settings";
 
 loadSettings();
 if (isTouchDevice()) document.documentElement.classList.add("touch-device");
@@ -33,7 +33,8 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [MenuScene, BootScene, LobbyScene, GameScene, FpsScene, SettingsScene, RulesScene],
+  // FpsScene is last so it renders above every menu/game scene.
+  scene: [MenuScene, BootScene, LobbyScene, GameScene, SettingsScene, RulesScene, FpsScene],
 });
 
 (window as unknown as Record<string, unknown>).__PHASER_GAME__ = game;

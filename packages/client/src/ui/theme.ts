@@ -30,7 +30,6 @@ export const SPACING = {
   sectionGap: 16,
 } as const;
 
-
 export const PLATE = {
   shadow: 0x090911,
   steel: 0x515673,

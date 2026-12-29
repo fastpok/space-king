@@ -1,15 +1,16 @@
-import Phaser from "phaser";
-import { Client, type Room } from "@colyseus/sdk";
+import type { Client, Room } from "@colyseus/sdk";
 import { GameRoomState } from "@space-king/shared";
-import { Button, Label, Panel, COLORS } from "../ui";
+import Phaser from "phaser";
+import { isTouchDevice } from "../input/device";
+import { Button, COLORS, Label, Panel } from "../ui";
 import { menuFrame } from "../ui/menuBackdrop";
 import { RoomBrowser } from "../ui/RoomBrowser";
 import { roster } from "../ui/Roster";
-import { isTouchDevice } from "../input/device";
 
 export class LobbyScene extends Phaser.Scene {
   private client?: Client;
   private room?: Room<GameRoomState>;
+  private leaving = false;
 
   constructor() {
     super("LobbyScene");
@@ -18,26 +19,30 @@ export class LobbyScene extends Phaser.Scene {
   init(data: { client?: Client; room?: Room<GameRoomState> }) {
     this.client = data.client;
     this.room = data.room;
+    this.leaving = false;
   }
 
   create() {
     this.children.removeAll(true);
-    let leaving = false;
     const title = menuFrame(this, "FIND A ROOM", async () => {
-      if (leaving) return;
-      leaving = true;
-      await this.room?.leave(true);
-      this.scene.start("MenuScene");
+      if (this.leaving) return;
+      this.leaving = true;
+      try {
+        await this.room?.leave(true);
+      } catch {
+        /* room may already be gone */
+      }
+      if (this.scene.isActive("LobbyScene")) this.scene.start("MenuScene");
     });
     if (this.room) {
       this.showRoom(this.room, title, true);
       return;
     }
-    const browser = new RoomBrowser(this, async id => {
+    const browser = new RoomBrowser(this, async (id) => {
       const room = id
         ? await this.client!.joinById(id, {}, GameRoomState)
         : await this.client!.create("game", {}, GameRoomState);
-      if (!browser.active || leaving) {
+      if (!browser.active || this.leaving) {
         await room.leave(true);
         return;
       }
@@ -48,13 +53,14 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private showRoom(room: Room<GameRoomState>, title: Label, returning = false) {
-    title.setText("ROOM  /  " + room.roomId.slice(0, 8));
+    title.setText(`ROOM  /  ${room.roomId.slice(0, 8)}`);
     const blue = roster(this, "blue", 232);
     const gold = roster(this, "gold", 1048);
     new Panel(this, 640, 372, 432, 452);
     const countdown = new Label(this, 640, 654, "", "heading");
     const intermission = new Label(this, 640, 372, "NEXT ROUND SOON", "body").setVisible(false);
     const enter = () => {
+      if (this.leaving) return;
       room.onStateChange.remove(sync);
       this.scene.start("GameScene", { room });
     };
@@ -63,7 +69,9 @@ export class LobbyScene extends Phaser.Scene {
     let updatePicker: (() => void) | undefined;
     let late = false;
     const sync = () => {
+      if (this.leaving) return;
       const state = room.state;
+      const me = state.players.get(room.sessionId);
       blue(state, room.sessionId);
       gold(state, room.sessionId);
       const waiting = returning && state.phase === "gameover";
@@ -71,15 +79,20 @@ export class LobbyScene extends Phaser.Scene {
       if (waiting) return;
       returning = false;
       if (!updatePicker) {
-        late = state.phase !== "lobby";
+        late = me?.pending ?? state.phase !== "lobby";
         updatePicker = this.picker(room, late, enter);
       }
-      if ((state.phase === "playing" && !late) || state.phase === "gameover") {
+      if (late && state.phase === "lobby" && me && !me.pending) {
+        // Server turned an unconfirmed late joiner into a normal lobby player.
+        this.scene.restart({ room });
+        return;
+      }
+      if (!me?.pending && (state.phase === "playing" || state.phase === "gameover")) {
         enter();
         return;
       }
       updatePicker();
-      countdown.setText(late && state.phase === "countdown" ? "LAUNCH IN  " + state.countdown : "");
+      countdown.setText(late && state.phase === "countdown" ? `LAUNCH IN  ${state.countdown}` : "");
     };
     room.onStateChange(sync);
     this.events.once("shutdown", () => room.onStateChange.remove(sync));
@@ -91,27 +104,44 @@ export class LobbyScene extends Phaser.Scene {
     const touch = isTouchDevice();
     const buttonSize = touch ? { height: 68, large: true } : {};
     const actionSize = touch ? { height: 72, large: true } : {};
-    const teams = ["blue", "gold"].map((team, i) => new Button(this, 546 + i * 188, touch ? 214 : 230, team.toUpperCase(), {
-      width: 176, variant: "secondary", ...buttonSize, onClick: () => room.send("selectTeam", { team }),
-    }));
+    const teams = ["blue", "gold"].map(
+      (team, i) =>
+        new Button(this, 546 + i * 188, touch ? 214 : 230, team.toUpperCase(), {
+          width: 176,
+          variant: "secondary",
+          ...buttonSize,
+          onClick: () => room.send("selectTeam", { team }),
+        }),
+    );
     const teamTitle = new Label(this, 640, touch ? 172 : 182, "TEAM", "button", COLORS.muted);
     const roleTitle = new Label(this, 640, touch ? 274 : 296, "ROLE", "button", COLORS.muted);
     const roles = ["king", "soldier", "worker"].map((role, i) => {
       const x = 512 + i * 128;
       const select = () => room.send("selectRole", { role });
-      const icon = this.add.image(x, touch ? 356 : 366, role + "-blue-idle")
-        .setInteractive({ useHandCursor: true }).on("pointerup", select);
+      const icon = this.add
+        .image(x, touch ? 356 : 366, `${role}-blue-idle`)
+        .setInteractive({ useHandCursor: true })
+        .on("pointerup", select);
       const button = new Button(this, x, touch ? 428 : 440, role.toUpperCase(), {
-        width: 120, variant: "secondary", ...buttonSize, onClick: select,
+        width: 120,
+        variant: "secondary",
+        ...buttonSize,
+        onClick: select,
       });
       return { role, button, icon };
     });
     const actionY = touch ? 522 : 536;
-    const ready = late ? undefined : new Button(this, 536, actionY, "READY", {
-      width: 156, ...actionSize, onClick: () => room.send("ready", { ready: true }),
-    });
+    const ready = late
+      ? undefined
+      : new Button(this, 536, actionY, "READY", {
+          width: 156,
+          ...actionSize,
+          onClick: () => room.send("ready", { ready: true }),
+        });
     const start = new Button(this, late ? 640 : 726, actionY, late ? "JOIN GAME" : "START GAME", {
-      width: late ? 360 : 204, selected: true, ...actionSize,
+      width: late ? 360 : 204,
+      selected: true,
+      ...actionSize,
       onClick: () => {
         if (!late) return room.send("startGame", {});
         room.send("confirmJoin", {});
@@ -120,7 +150,9 @@ export class LobbyScene extends Phaser.Scene {
     });
     controls.add([teamTitle, roleTitle, ...teams, start]);
     if (ready) controls.add(ready);
-    roles.forEach(({ button, icon }) => controls.add([button, icon]));
+    roles.forEach(({ button, icon }) => {
+      controls.add([button, icon]);
+    });
     const avatar = this.add.image(640, 316, "soldier-blue-idle").setScale(2);
     const timer = new Label(this, 640, 488, "", "title");
     const launch = this.add.container(0, 0, [avatar, timer]);
@@ -130,14 +162,16 @@ export class LobbyScene extends Phaser.Scene {
       controls.setVisible(!locked);
       launch.setVisible(locked);
       if (locked) {
-        avatar.setTexture(me ? me.role + "-" + me.team + "-idle" : "soldier-blue-idle");
-        timer.setText("LAUNCH IN  " + room.state.countdown);
+        avatar.setTexture(me ? `${me.role}-${me.team}-idle` : "soldier-blue-idle");
+        timer.setText(`LAUNCH IN  ${room.state.countdown}`);
         return;
       }
-      teams.forEach((button, i) => button.setSelected(me?.team === (i ? "gold" : "blue")));
+      teams.forEach((button, i) => {
+        button.setSelected(me?.team === (i ? "gold" : "blue"));
+      });
       roles.forEach(({ role, button, icon }) => {
         const team = me?.team === "gold" ? "gold" : "blue";
-        icon.setTexture(role + "-" + team + "-idle");
+        icon.setTexture(`${role}-${team}-idle`);
         button.setSelected(me?.role === role);
       });
       ready?.setLabel(me?.ready ? "READY!" : "READY").setEnabled(!me?.ready);

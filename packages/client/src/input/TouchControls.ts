@@ -1,7 +1,7 @@
-import Phaser from "phaser";
-import type { InputState } from "./InputManager";
-import { TouchInput, type TouchAction } from "./touchInput";
+import type Phaser from "phaser";
 import { PLATE } from "../ui/theme";
+import type { InputState } from "./InputManager";
+import { type TouchAction, TouchInput } from "./touchInput";
 
 interface ButtonSpec {
   action: TouchAction;
@@ -84,10 +84,10 @@ class TouchButton {
     private readonly onChange: () => void,
   ) {
     this.size = spec.size;
-    this.container = scene.add.container(spec.x, spec.y).setName("touch-" + spec.action);
+    this.container = scene.add.container(spec.x, spec.y).setName(`touch-${spec.action}`);
     this.bg = scene.add.graphics();
     this.icon = scene.add.graphics();
-    this.zone = scene.add.zone(0, 0, spec.size, spec.size).setName("touch-" + spec.action + "-hit");
+    this.zone = scene.add.zone(0, 0, spec.size, spec.size).setName(`touch-${spec.action}-hit`);
     this.zone.setInteractive();
     this.container.add([this.bg, this.icon, this.zone]);
 
@@ -100,7 +100,7 @@ class TouchButton {
       this.onChange();
     });
     this.zone.on("pointerout", (pointer: Phaser.Input.Pointer) => {
-      this.input.releasePointer(pointer.id);
+      this.input.releasePointer(pointer.id, spec.action);
       this.onChange();
     });
 

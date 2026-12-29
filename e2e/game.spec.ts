@@ -1,7 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { collectConsoleErrors, enterGame, openMenu, readLocalState, type GameWindow } from "./helpers.js";
+import {
+  collectConsoleErrors,
+  enterGame,
+  type GameWindow,
+  openMenu,
+  readLocalState,
+} from "./helpers.js";
 
-test("creates a room, predicts movement and reconciles with the server", async ({ page }, testInfo) => {
+test("creates a room, predicts movement and reconciles with the server", async ({
+  page,
+}, testInfo) => {
   const errors = collectConsoleErrors(page);
   await enterGame(page);
 
@@ -53,19 +61,21 @@ test("creates a room, predicts movement and reconciles with the server", async (
   expect(errors).toEqual([]);
 });
 
-
 test("a second player picks a role before joining a running match", async ({ page, context }) => {
   await enterGame(page);
-  const roomId = await page.evaluate(() =>
-    (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("GameScene").room.roomId);
+  const roomId = await page.evaluate(
+    () => (window as unknown as GameWindow).__PHASER_GAME__.scene.getScene("GameScene").room.roomId,
+  );
   const guest = await context.newPage();
   const errors = collectConsoleErrors(guest);
   await openMenu(guest);
   // Keep the target room on the first page even with other local matches running.
-  await guest.route("**/rooms", async route => {
+  await guest.route("**/rooms", async (route) => {
     const response = await route.fetch();
     const rooms = await response.json();
-    await route.fulfill({ json: rooms.filter((room: { roomId: string }) => room.roomId === roomId) });
+    await route.fulfill({
+      json: rooms.filter((room: { roomId: string }) => room.roomId === roomId),
+    });
   });
   await guest.keyboard.press("Enter");
   await guest.waitForFunction(() => {
@@ -83,8 +93,13 @@ test("a second player picks a role before joining a running match", async ({ pag
     return room.state.players.get(room.sessionId)?.role === "worker";
   });
   await guest.mouse.click(640, 536);
-  await expect.poll(() => guest.evaluate(() =>
-    (window as unknown as GameWindow).__PHASER_GAME__.scene.isActive("GameScene"))).toBe(true);
+  await expect
+    .poll(() =>
+      guest.evaluate(() =>
+        (window as unknown as GameWindow).__PHASER_GAME__.scene.isActive("GameScene"),
+      ),
+    )
+    .toBe(true);
   await expect.poll(async () => (await readLocalState(guest)).displays).toBe(2);
   expect(errors).toEqual([]);
 });

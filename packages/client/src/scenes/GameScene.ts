@@ -1,71 +1,30 @@
-import Phaser from "phaser";
-import { type Room, Predict, type InputHandle } from "@colyseus/sdk";
+import { type InputHandle, Predict, type Room } from "@colyseus/sdk";
 import {
-  type GameRoomState,
   ATTACK_HITBOX_REACH,
-  KING_KILLS_TO_WIN,
-  RESOURCE_WIN_SCORE,
-  LEVEL_MAP_DATA,
-  ROLE_CONFIG,
-  decodeRole,
   createBody,
-  stepBody,
-  MoveInput,
+  decodeRole,
   type EntityBody,
+  type GameRoomState,
+  KING_KILLS_TO_WIN,
+  LEVEL_MAP_DATA,
   type MapData,
+  MoveInput,
+  RESOURCE_WIN_SCORE,
+  ROLE_CONFIG,
+  readPlayerIntoBody,
+  stepBody,
 } from "@space-king/shared";
+import Phaser from "phaser";
+import { decideAnimation } from "../anims/animationDirector";
+import { animationKey } from "../anims/characterAnims";
+import { isTouchDevice } from "../input/device";
 import { InputManager } from "../input/InputManager";
 import { TouchControls } from "../input/TouchControls";
-import { isTouchDevice } from "../input/device";
 import { drawArena, RESOURCE_KEY } from "../render/arena";
 import { getSettings } from "../settings";
-import { animationKey } from "../anims/characterAnims";
-import { decideAnimation } from "../anims/animationDirector";
-import { Button, Label, Panel, COLORS } from "../ui";
+import { Button, COLORS, Label, Panel } from "../ui";
 
 const INTERP_DELAY = 50;
-
-function readBodyFromPlayer(player: {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  width: number;
-  height: number;
-  onGround: boolean;
-  role: string;
-  hp: number;
-  maxHp: number;
-  damage: number;
-  moveSpeed: number;
-  attackCooldown: number;
-  dashTimer: number;
-  thrusting: boolean;
-  facingRight: boolean;
-  respawnTimer: number;
-  spawnX: number;
-  spawnY: number;
-}, body: EntityBody): void {
-  body.x = player.x;
-  body.y = player.y;
-  body.vx = player.vx;
-  body.vy = player.vy;
-  body.width = player.width;
-  body.height = player.height;
-  body.onGround = player.onGround;
-  body.role = decodeRole(player.role);
-  body.hp = player.hp;
-  body.maxHp = player.maxHp;
-  body.damage = player.damage;
-  body.moveSpeed = player.moveSpeed;
-  body.attackCooldown = player.attackCooldown;
-  body.dashTimer = player.dashTimer;
-  body.thrusting = player.thrusting;
-  body.facingRight = player.facingRight;
-  body.respawnTimer = player.respawnTimer;
-  body.spawnX = player.spawnX;
-  body.spawnY = player.spawnY;
-}
 
 interface PlayerDisplay {
   sprite: Phaser.GameObjects.Sprite;
@@ -73,7 +32,6 @@ interface PlayerDisplay {
   hitbox: Phaser.GameObjects.Rectangle;
   attackHitbox: Phaser.GameObjects.Rectangle;
   lastX: number;
-  lastY: number;
   role: string;
   team: string;
   wasAttacking: boolean;
@@ -98,8 +56,9 @@ export class GameScene extends Phaser.Scene {
   private map!: MapData;
   private predict!: Predict<GameRoomState>;
   private inputHandle!: InputHandle<MoveInput>;
+  private detachPlayers?: () => void;
   private world?: { body: EntityBody };
-  private me?: { dispose(): void };
+  private me?: { dispose(): void; reset(): void; value(field: "x" | "y"): number };
   private predicting = false;
   private localWasDashing = false;
 
@@ -114,6 +73,7 @@ export class GameScene extends Phaser.Scene {
     this.scoreLabelBlue = undefined;
     this.scoreLabelGold = undefined;
     this.gameOverOverlay = undefined;
+    this.detachPlayers = undefined;
     this.world = undefined;
     this.me = undefined;
     this.predicting = false;
@@ -131,19 +91,26 @@ export class GameScene extends Phaser.Scene {
       ["d", "ArrowRight", "в"],
       ["w", " ", "ArrowUp", "ц"],
       ["j", "о"],
-      () => this.touchControls?.getState() ?? { left: false, right: false, jump: false, attack: false },
+      () =>
+        this.touchControls?.getState() ?? { left: false, right: false, jump: false, attack: false },
     );
 
     // Native Colyseus 0.18 prediction: `attachAll` smooths remote players
     // between snapshots; the local player gets a SimReconciler in
     // ensurePrediction() once they are alive and the match is running.
     this.predict = Predict.get(this.room, { mode: "lerp", delay: INTERP_DELAY });
-    this.predict.attachAll("players", { mode: "lerp", fields: ["x", "y"] });
+    this.detachPlayers = this.predict.attachAll("players", {
+      mode: "lerp",
+      fields: ["x", "y"],
+      snap: 120,
+    });
     this.inputHandle = this.room.input({ type: MoveInput, mode: "reliable" });
 
     const score = (x: number, color: string) =>
       new Label(this, x, 24, "", "button", color)
-        .setBackgroundColor("#0a0b1c").setPadding(14, 8).setDepth(20);
+        .setBackgroundColor("#0a0b1c")
+        .setPadding(14, 8)
+        .setDepth(20);
     this.scoreLabelBlue = score(376, COLORS.secondary);
     this.scoreLabelGold = score(904, COLORS.gold);
 
@@ -169,8 +136,14 @@ export class GameScene extends Phaser.Scene {
       this.touchControls?.destroy();
       this.touchControls = undefined;
       this.room.onStateChange.remove(stateHandler);
+      this.detachPlayers?.();
+      this.detachPlayers = undefined;
       this.predict.dispose();
       this.children.removeAll(true);
+      this.playerDisplays.clear();
+      this.resourceDisplays.clear();
+      this.world = undefined;
+      this.me = undefined;
     });
   }
 
@@ -185,13 +158,24 @@ export class GameScene extends Phaser.Scene {
 
   private ensurePrediction() {
     const localPlayer = this.room.state.players.get(this.room.sessionId);
-    const canPredict = this.room.state.phase === "playing" && !!localPlayer?.alive;
+    const canPredict =
+      this.room.state.phase === "playing" && !!localPlayer?.alive && !localPlayer.pending;
+
+    // Crossing between dead and alive (or pending and confirmed) starts a fresh
+    // life: drop queued inputs and reseed the reconciler so frames from the
+    // previous life are neither replayed nor rendered.
+    if (canPredict !== this.predicting) {
+      this.me?.reset();
+      this.inputHandle.reset();
+      this.localWasDashing = false;
+    }
+
     this.predicting = canPredict;
     if (!canPredict || !localPlayer || this.me) return;
 
     const role = decodeRole(localPlayer.role);
     const body = createBody(this.room.sessionId, localPlayer.x, localPlayer.y, role);
-    readBodyFromPlayer(localPlayer, body);
+    readPlayerIntoBody(localPlayer, body);
     const world = { body };
     this.world = world;
 
@@ -201,7 +185,7 @@ export class GameScene extends Phaser.Scene {
       step: (ctx, w, cmd) => stepBody(w.body, this.map, cmd, ctx.dt),
       // The server schema is the restore point: copy every physics field
       // before replaying the inputs the server has not acked yet.
-      adopt: (w) => readBodyFromPlayer(localPlayer, w.body),
+      adopt: (w) => readPlayerIntoBody(localPlayer, w.body),
       pose: (w) => ({ x: w.body.x, y: w.body.y }),
       smoothMs: 65,
     });
@@ -211,7 +195,11 @@ export class GameScene extends Phaser.Scene {
     // tick() also drives reconciliation and passive interpolation; it returns
     // the number of fixed input steps due this frame.
     const steps = this.predict.tick(now);
-    if (!this.predicting || !this.me || !this.world) return;
+    if (!this.predicting || !this.me || !this.world) {
+      // Drain touch tap latches while dead/pending so they don't fire on respawn.
+      this.touchControls?.getState();
+      return;
+    }
 
     for (let i = 0; i < steps; i++) {
       const input = this.inputManager.getState();
@@ -243,7 +231,7 @@ export class GameScene extends Phaser.Scene {
     if (!display) return;
     const attackKey = animationKey(display.role, display.team, "attack");
     display.wasAttacking = true;
-    if (display.sprite.anims.currentAnim?.key !== attackKey) {
+    if (!display.sprite.anims.isPlaying || display.sprite.anims.currentAnim?.key !== attackKey) {
       display.sprite.play(attackKey);
     }
   }
@@ -254,8 +242,8 @@ export class GameScene extends Phaser.Scene {
       let y: number;
 
       if (sessionId === this.room.sessionId && this.predicting && this.world) {
-        x = this.world.body.x;
-        y = this.world.body.y;
+        x = this.me ? this.me.value("x") : this.world.body.x;
+        y = this.me ? this.me.value("y") : this.world.body.y;
       } else {
         const player = this.room.state.players.get(sessionId);
         if (!player) continue;
@@ -278,7 +266,7 @@ export class GameScene extends Phaser.Scene {
       const showAttackHitboxes = getSettings().showAttackHitboxes;
       if (showAttackHitboxes && display.wasAttacking) {
         // The dash-attack's hitbox is a blade zone below the body's feet,
-        // not the body itself -- see GameRoom.checkDashHits.
+        // not the body itself -- see MatchEngine.checkDashHits.
         const roleCfg = ROLE_CONFIG[decodeRole(display.role)];
         display.attackHitbox.setPosition(x, y + roleCfg.hitboxH);
         display.attackHitbox.setSize(roleCfg.hitboxW, ATTACK_HITBOX_REACH);
@@ -320,7 +308,13 @@ export class GameScene extends Phaser.Scene {
 
       let display = this.playerDisplays.get(sessionId);
       if (!display) {
-        display = this.createPlayerDisplay(player.team, player.role, player.hitSeq, player.attackSeq);
+        display = this.createPlayerDisplay(
+          player.team,
+          player.role,
+          player.hitSeq,
+          player.attackSeq,
+          player.x,
+        );
         this.playerDisplays.set(sessionId, display);
       }
 
@@ -353,11 +347,8 @@ export class GameScene extends Phaser.Scene {
       display.lastHitSeq = player.hitSeq;
       display.lastAttackSeq = player.attackSeq;
 
-      const predictedLocal = isLocal && this.predicting && this.world
-        ? this.world.body
-        : null;
+      const predictedLocal = isLocal && this.predicting && this.world ? this.world.body : null;
       const animX = predictedLocal ? predictedLocal.x : player.x;
-      const animY = predictedLocal ? predictedLocal.y : player.y;
 
       const landed = predictedLocal?.onGround ?? player.onGround;
       const decision = decideAnimation({
@@ -368,7 +359,11 @@ export class GameScene extends Phaser.Scene {
         hitChanged,
         attackChanged: attackChanged && !landed,
         local: predictedLocal
-          ? { onGround: predictedLocal.onGround, vx: predictedLocal.vx, facingRight: predictedLocal.facingRight }
+          ? {
+              onGround: predictedLocal.onGround,
+              vx: predictedLocal.vx,
+              facingRight: predictedLocal.facingRight,
+            }
           : null,
         dx: animX - display.lastX,
         vy: predictedLocal ? predictedLocal.vy : player.vy,
@@ -386,11 +381,8 @@ export class GameScene extends Phaser.Scene {
         // Brief white flash instead of a dedicated hit animation -- doesn't block movement/attack anims.
         this.tweens.killTweensOf(display.sprite);
         display.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-        this.tweens.add({
-          targets: display.sprite,
-          alpha: { from: 1, to: 1 },
-          duration: 80,
-          onComplete: () => display.sprite.clearTint(),
+        this.time.delayedCall(80, () => {
+          if (display.sprite.active) display.sprite.clearTint();
         });
       }
 
@@ -406,7 +398,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case "attack":
           // force=false is normally a no-op: the attack anim was already started at the
-          // trigger tick (locally in runLocalPrediction, remotely via attackSeq above) and
+          // trigger tick (locally in pumpInput, remotely via attackSeq above) and
           // is still playing here. It only fires as a resync fallback (e.g. display just
           // got created mid-swing).
           if (decision.action.force || currentKey !== attackKey) display.sprite.play(attackKey);
@@ -415,7 +407,9 @@ export class GameScene extends Phaser.Scene {
           if (role === "worker" && decision.action.key === "air") {
             // Match the takeoff, apex and fall to the actual jump arc.
             const vy = predictedLocal?.vy ?? player.vy;
-            display.sprite.stop().setTexture("worker-" + player.team + "-air", vy < -120 ? 0 : vy > 120 ? 2 : 1);
+            display.sprite
+              .stop()
+              .setTexture(`worker-${player.team}-air`, vy < -120 ? 0 : vy > 120 ? 2 : 1);
           } else {
             display.sprite.play(animationKey(role, player.team, decision.action.key), true);
           }
@@ -423,7 +417,6 @@ export class GameScene extends Phaser.Scene {
       }
 
       display.lastX = animX;
-      display.lastY = animY;
       const finalKey = display.sprite.anims.currentAnim?.key;
       const isAttackActive = finalKey === attackKey && display.sprite.anims.isPlaying;
       display.wasAttacking = decision.wasAttacking && isAttackActive;
@@ -432,6 +425,7 @@ export class GameScene extends Phaser.Scene {
 
     for (const [sessionId, display] of this.playerDisplays) {
       if (!activeIds.has(sessionId)) {
+        this.tweens.killTweensOf(display.sprite);
         display.sprite.destroy();
         display.serverGhost.destroy();
         display.hitbox.destroy();
@@ -441,7 +435,13 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private createPlayerDisplay(team: string, role: string, hitSeq: number, attackSeq: number): PlayerDisplay {
+  private createPlayerDisplay(
+    team: string,
+    role: string,
+    hitSeq: number,
+    attackSeq: number,
+    x: number,
+  ): PlayerDisplay {
     const sKey = `${role}-${team}-idle`;
     const roleCfg = ROLE_CONFIG[decodeRole(role)];
     const frameW = roleCfg.frameW;
@@ -478,8 +478,7 @@ export class GameScene extends Phaser.Scene {
       serverGhost,
       hitbox,
       attackHitbox,
-      lastX: 0,
-      lastY: 0,
+      lastX: x,
       role,
       team,
       wasAttacking: false,
@@ -530,7 +529,7 @@ export class GameScene extends Phaser.Scene {
       const carrierDisplay = this.playerDisplays.get(resource.carriedBy);
       if (!image || !carrierDisplay) return;
 
-      // Mirrors the server's carrierBody.x + width/2, carrierBody.y - 10 (GameRoom.updateResources),
+      // Mirrors the server's carrierBody.x + width/2, carrierBody.y - 10 (MatchEngine.updateResources),
       // but derived from the carrier's client-rendered/interpolated sprite so the resource
       // doesn't lag a network tick behind the character it's riding on.
       const roleCfg = ROLE_CONFIG[decodeRole(carrierDisplay.role)];
@@ -543,10 +542,10 @@ export class GameScene extends Phaser.Scene {
   private updateScoreLabel() {
     const state = this.room.state;
     this.scoreLabelBlue?.setText(
-      `BLUE   ${state.blueScore}/${KING_KILLS_TO_WIN} kills   ${state.blueResources}/${RESOURCE_WIN_SCORE} crystals`
+      `BLUE   ${state.blueScore}/${KING_KILLS_TO_WIN} kills   ${state.blueResources}/${RESOURCE_WIN_SCORE} crystals`,
     );
     this.scoreLabelGold?.setText(
-      `GOLD   ${state.goldScore}/${KING_KILLS_TO_WIN} kills   ${state.goldResources}/${RESOURCE_WIN_SCORE} crystals`
+      `GOLD   ${state.goldScore}/${KING_KILLS_TO_WIN} kills   ${state.goldResources}/${RESOURCE_WIN_SCORE} crystals`,
     );
   }
 
@@ -560,13 +559,16 @@ export class GameScene extends Phaser.Scene {
     this.add.rectangle(cx, cy, this.scale.width, this.scale.height, 0x080a18, 0.8).setDepth(28);
     const panel = new Panel(this, cx, cy, 652, 448).setDepth(30);
     const color = winner === "blue" ? COLORS.secondary : COLORS.gold;
-    const condition = this.room.state.winCondition === "economic" ? "ECONOMIC VICTORY" : "MILITARY VICTORY";
+    const condition =
+      this.room.state.winCondition === "economic" ? "ECONOMIC VICTORY" : "MILITARY VICTORY";
     panel.add([
       new Label(this, 0, -170, condition, "body", COLORS.muted),
-      this.add.image(0, -60, "king-" + winner + "-idle").setScale(2),
-      new Label(this, 0, 64, winner.toUpperCase() + " WINS!", "title", color),
+      this.add.image(0, -60, `king-${winner}-idle`).setScale(2),
+      new Label(this, 0, 64, `${winner.toUpperCase()} WINS!`, "title", color),
       new Button(this, 0, 148, "BACK TO LOBBY", {
-        selected: true, width: 280, height: 56,
+        selected: true,
+        width: 280,
+        height: 56,
         onClick: () => this.scene.start("LobbyScene", { room: this.room }),
       }),
     ]);

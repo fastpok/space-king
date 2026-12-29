@@ -89,9 +89,14 @@ export function decideAnimation(input: AnimationInput): AnimationDecision {
     }
   }
 
-  const facingRight = input.isLocal && input.local
-    ? input.local.facingRight
-    : input.dx < -0.5 ? false : input.dx > 0.5 ? true : input.previousFacingRight;
+  const facingRight =
+    input.isLocal && input.local
+      ? input.local.facingRight
+      : input.dx < -0.5
+        ? false
+        : input.dx > 0.5
+          ? true
+          : input.previousFacingRight;
 
   return {
     action,

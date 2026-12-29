@@ -4,8 +4,13 @@ import { Label } from "./Label";
 
 export class ToggleRow extends Phaser.GameObjects.Container {
   constructor(
-    scene: Phaser.Scene, x: number, y: number, label: string, hint: string,
-    initial: boolean, onToggle: (value: boolean) => void,
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    label: string,
+    hint: string,
+    initial: boolean,
+    onToggle: (value: boolean) => void,
   ) {
     super(scene, x, y);
     const bg = scene.add.rectangle(0, 0, 688, 94, PLATE.button, 0);

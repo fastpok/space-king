@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { decideAnimation, type AnimationInput } from "./animationDirector";
+import { describe, expect, it } from "vitest";
+import { type AnimationInput, decideAnimation } from "./animationDirector";
 
 const BASE: AnimationInput = {
   alive: true,
@@ -52,13 +52,19 @@ describe("decideAnimation - attack priority", () => {
   });
 
   it("local attacks don't get a forced re-trigger (that's the remote-only signal)", () => {
-    const decision = decideAnimation({ ...BASE, isLocal: true, attackChanged: true, local: { onGround: true, vx: 0, facingRight: true } });
+    const decision = decideAnimation({
+      ...BASE,
+      isLocal: true,
+      attackChanged: true,
+      local: { onGround: true, vx: 0, facingRight: true },
+    });
     expect(decision.action).not.toEqual({ kind: "attack", force: true });
   });
 });
 
 describe("decideAnimation - local movement", () => {
-  const local = (onGround: boolean, vx: number) => decideAnimation({ ...BASE, isLocal: true, local: { onGround, vx, facingRight: true } });
+  const local = (onGround: boolean, vx: number) =>
+    decideAnimation({ ...BASE, isLocal: true, local: { onGround, vx, facingRight: true } });
 
   it("walks when grounded and moving", () => {
     expect(local(true, 150).action).toEqual({ kind: "movement", key: "walk" });
@@ -73,7 +79,12 @@ describe("decideAnimation - local movement", () => {
   });
 
   it("uses the predicted body's own facing, not the position delta", () => {
-    const decision = decideAnimation({ ...BASE, isLocal: true, dx: -10, local: { onGround: true, vx: 0, facingRight: true } });
+    const decision = decideAnimation({
+      ...BASE,
+      isLocal: true,
+      dx: -10,
+      local: { onGround: true, vx: 0, facingRight: true },
+    });
     expect(decision.facingRight).toBe(true);
   });
 });
@@ -110,6 +121,8 @@ describe("decideAnimation - hit flash", () => {
   it("only triggers when alive and hitChanged", () => {
     expect(decideAnimation({ ...BASE, hitChanged: true }).triggerHitFlash).toBe(true);
     expect(decideAnimation({ ...BASE, hitChanged: false }).triggerHitFlash).toBe(false);
-    expect(decideAnimation({ ...BASE, alive: false, hitChanged: true }).triggerHitFlash).toBe(false);
+    expect(decideAnimation({ ...BASE, alive: false, hitChanged: true }).triggerHitFlash).toBe(
+      false,
+    );
   });
 });

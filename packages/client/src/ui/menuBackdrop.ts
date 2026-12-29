@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
-import { Button, Label, COLORS } from "./index";
-import { PLATE } from "./theme";
 import { isTouchDevice } from "../input/device";
+import { Button, COLORS, Label } from "./index";
+import { PLATE } from "./theme";
 
 export function drawMenuBackdrop(scene: Phaser.Scene, title = false) {
   const { width, height } = scene.scale;
@@ -13,7 +13,11 @@ export function drawMenuBackdrop(scene: Phaser.Scene, title = false) {
   }
 }
 
-export function menuFrame(scene: Phaser.Scene, title: string, back: () => void = () => scene.scene.start("MenuScene")) {
+export function menuFrame(
+  scene: Phaser.Scene,
+  title: string,
+  back: () => void = () => scene.scene.start("MenuScene"),
+) {
   drawMenuBackdrop(scene);
   scene.add.image(1080, 70, "ui-logo").setScale(0.75);
   const heading = new Label(scene, 64, 68, title, "title").setOrigin(0, 0.5);

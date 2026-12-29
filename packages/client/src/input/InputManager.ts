@@ -5,7 +5,20 @@ export interface InputState {
   attack: boolean;
 }
 
-const GAME_KEYS = new Set(["a", "ArrowLeft", "d", "ArrowRight", "w", " ", "ArrowUp", "j", "ф", "в", "ц", "о"]);
+const GAME_KEYS = new Set([
+  "a",
+  "ArrowLeft",
+  "d",
+  "ArrowRight",
+  "w",
+  " ",
+  "ArrowUp",
+  "j",
+  "ф",
+  "в",
+  "ц",
+  "о",
+]);
 
 export class InputManager {
   private keys = new Map<string, boolean>();
@@ -15,6 +28,8 @@ export class InputManager {
   private attackKeys: string[];
   private onKeyDown: (e: KeyboardEvent) => void;
   private onKeyUp: (e: KeyboardEvent) => void;
+  private onBlur: () => void;
+  private onVisibilityChange: () => void;
   private touchState?: () => InputState;
 
   constructor(
@@ -46,8 +61,17 @@ export class InputManager {
       this.keys.set(key, false);
     };
 
+    this.onBlur = () => {
+      this.keys.clear();
+    };
+    this.onVisibilityChange = () => {
+      if (document.hidden) this.keys.clear();
+    };
+
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onBlur);
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
   getState(): InputState {
@@ -63,5 +87,7 @@ export class InputManager {
   destroy(): void {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.onBlur);
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
   }
 }

@@ -1,10 +1,10 @@
 import Phaser from "phaser";
-import { drawMenuBackdrop } from "../ui/menuBackdrop";
-import { getSettings } from "../settings";
 import { KING_ANIM_SHEETS, SOLDIER_ANIM_SHEETS, WORKER_ANIM_SHEETS } from "../anims/characterAnims";
-import { loadArena } from "../render/arena";
-import { Button, Label, COLORS, MENU_BUTTON, SPACING, ensureFontsLoaded } from "../ui";
 import { isTouchDevice } from "../input/device";
+import { loadArena } from "../render/arena";
+import { getSettings } from "../settings";
+import { Button, COLORS, ensureFontsLoaded, Label, MENU_BUTTON, SPACING } from "../ui";
+import { drawMenuBackdrop } from "../ui/menuBackdrop";
 
 const teams = ["blue", "gold"] as const;
 const cast = [WORKER_ANIM_SHEETS, SOLDIER_ANIM_SHEETS, KING_ANIM_SHEETS];
@@ -24,7 +24,8 @@ export class MenuScene extends Phaser.Scene {
     for (const team of teams) {
       for (const sheets of cast) {
         const { key, path, frameW, frameH } = sheets[team].idle;
-        if (!this.textures.exists(key)) this.load.spritesheet(key, path, { frameWidth: frameW, frameHeight: frameH });
+        if (!this.textures.exists(key))
+          this.load.spritesheet(key, path, { frameWidth: frameW, frameHeight: frameH });
       }
     }
     if (!this.textures.exists("ui-poster")) this.load.image("ui-poster", "assets/ui/poster.png");
@@ -52,7 +53,8 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start(scene);
     };
     const buttons = actions.map(({ label, scene }, i) => {
-      const x = i === 0 ? cx : cx + (i === 1 ? -1 : 1) * (MENU_BUTTON.width + SPACING.sectionGap) / 4;
+      const x =
+        i === 0 ? cx : cx + ((i === 1 ? -1 : 1) * (MENU_BUTTON.width + SPACING.sectionGap)) / 4;
       return new Button(this, x, i === 0 ? 378 : 472, label, {
         ...(i === 0 ? MENU_BUTTON : { width: 224, height: touch ? 80 : 64, large: true }),
         variant: "secondary",
@@ -63,12 +65,16 @@ export class MenuScene extends Phaser.Scene {
 
     function focus(index: number) {
       selected = index;
-      buttons.forEach((button, i) => button.setFocused(i === selected));
+      buttons.forEach((button, i) => {
+        button.setFocused(i === selected);
+      });
     }
     focus(0);
     const navigate = (event: KeyboardEvent) => {
-      if (event.key === "ArrowDown" || event.key === "ArrowRight") focus((selected + 1) % actions.length);
-      if (event.key === "ArrowUp" || event.key === "ArrowLeft") focus((selected + actions.length - 1) % actions.length);
+      if (event.key === "ArrowDown" || event.key === "ArrowRight")
+        focus((selected + 1) % actions.length);
+      if (event.key === "ArrowUp" || event.key === "ArrowLeft")
+        focus((selected + actions.length - 1) % actions.length);
       if (event.key === "Enter" && !event.repeat) activate(actions[selected].scene);
     };
     window.addEventListener("keydown", navigate);

@@ -35,9 +35,10 @@ export class TouchInput {
     }
   }
 
-  releasePointer(pointerId: number): void {
+  releasePointer(pointerId: number, expectedAction?: TouchAction): void {
     const action = this.pointers.get(pointerId);
     if (!action) return;
+    if (expectedAction && action !== expectedAction) return;
     this.pointers.delete(pointerId);
     this.active[action].delete(pointerId);
   }

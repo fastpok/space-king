@@ -60,6 +60,17 @@ describe("TouchInput", () => {
     expect(input.isPressed("right")).toBe(false);
   });
 
+  it("ignores a release aimed at a different action", () => {
+    const input = new TouchInput();
+    input.press("right", 1);
+
+    input.releasePointer(1, "jump");
+
+    expect(input.isPressed("right")).toBe(true);
+    input.releasePointer(1, "right");
+    expect(input.isPressed("right")).toBe(false);
+  });
+
   it("moves a pointer to its new button and clears everything on cancel", () => {
     const input = new TouchInput();
     input.press("left", 1);

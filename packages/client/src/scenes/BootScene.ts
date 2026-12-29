@@ -1,6 +1,6 @@
-import Phaser from "phaser";
 import { Client } from "@colyseus/sdk";
-import { loadCharacterAssets, createCharacterAnimations } from "../anims/index";
+import Phaser from "phaser";
+import { createCharacterAnimations, loadCharacterAssets } from "../anims/index";
 
 export class BootScene extends Phaser.Scene {
   constructor() {

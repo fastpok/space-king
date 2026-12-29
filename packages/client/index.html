@@ -15,8 +15,8 @@
       src: url("/assets/fonts/space-king.ttf") format("truetype");
       font-display: block;
     }
-    /* Full-height body: Scale.NONE skips Phaser's expandParent, but MAX_ZOOM
-       and autoCenter derive from the parent's bounds, so it must span the viewport. */
+    /* Full-height body so Phaser's FIT scaling computes the canvas size from
+       the whole viewport. */
     html, body { height: 100%; }
     body {
       margin: 0;

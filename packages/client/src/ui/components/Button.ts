@@ -46,7 +46,12 @@ export class Button extends Phaser.GameObjects.Container {
     this.bg = scene.add.graphics();
     drawPlate(this.bg, width, height, "normal");
     this.label = scene.add
-      .text(0, 0, text, styleFor(height >= 80 ? "title" : options.large ? "heading" : "button", this.baseColor))
+      .text(
+        0,
+        0,
+        text,
+        styleFor(height >= 80 ? "title" : options.large ? "heading" : "button", this.baseColor),
+      )
       .setOrigin(0.5);
     this.hit = scene.add.zone(0, 0, width, height);
     this.hit.setInteractive({ useHandCursor: true });
@@ -107,7 +112,9 @@ export class Button extends Phaser.GameObjects.Container {
     this.buttonState = state;
     const face = this.selected && state === "normal" ? "selected" : state;
     drawPlate(this.bg, this.width, this.height, face);
-    this.label.setColor(this.disabled ? COLORS.dim : face === "normal" ? this.baseColor : COLORS.text);
+    this.label.setColor(
+      this.disabled ? COLORS.dim : face === "normal" ? this.baseColor : COLORS.text,
+    );
     this.label.setY(state === "pressed" ? 2 : 0);
   }
 }

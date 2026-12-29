@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import { Button, Label, Panel, RoomListItem, COLORS } from "./index";
-import type { RoomInfo } from "./components/RoomListItem";
 import { isTouchDevice } from "../input/device";
+import type { RoomInfo } from "./components/RoomListItem";
+import { Button, COLORS, Label, Panel, RoomListItem } from "./index";
 
 const PAGE_SIZE = 6;
 const TOUCH_PAGE_SIZE = 4;
@@ -18,7 +18,10 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
   private busy = false;
   private readonly touch = isTouchDevice();
 
-  constructor(scene: Phaser.Scene, private enter: (id?: string) => Promise<void>) {
+  constructor(
+    scene: Phaser.Scene,
+    private enter: (id?: string) => Promise<void>,
+  ) {
     super(scene, 0, 0);
     scene.add.existing(this);
     const touchButton = this.touch ? { height: 68, large: true } : {};
@@ -46,8 +49,16 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
     ]);
     this.add(this.empty);
     const pageButton = this.touch ? { height: 64, large: true } : {};
-    this.prevPage = new Button(scene, 154, 554, "< PREV", { width: 124, ...pageButton, onClick: () => this.show(this.page - 1) });
-    this.nextPage = new Button(scene, 750, 554, "NEXT >", { width: 124, ...pageButton, onClick: () => this.show(this.page + 1) });
+    this.prevPage = new Button(scene, 154, 554, "< PREV", {
+      width: 124,
+      ...pageButton,
+      onClick: () => this.show(this.page - 1),
+    });
+    this.nextPage = new Button(scene, 750, 554, "NEXT >", {
+      width: 124,
+      ...pageButton,
+      onClick: () => this.show(this.page + 1),
+    });
     this.status = new Label(scene, 452, 554, "", "body", COLORS.muted);
     this.add([this.prevPage, this.nextPage, this.status]);
     this.once("destroy", () => this.request?.abort());
@@ -71,27 +82,36 @@ export class RoomBrowser extends Phaser.GameObjects.Container {
       this.rooms = rooms;
       this.show(0);
     } catch {
-      if (!request.signal.aborted) this.status.setText("Search failed. Try refresh.").setColor(COLORS.danger);
+      if (!request.signal.aborted)
+        this.status.setText("Search failed. Try refresh.").setColor(COLORS.danger);
     }
   }
 
   private show(page: number) {
     if (this.busy) return;
     this.page = page;
-    this.items.forEach(item => item.destroy());
+    this.items.forEach((item) => {
+      item.destroy();
+    });
     const pageSize = this.touch ? TOUCH_PAGE_SIZE : PAGE_SIZE;
     const start = page * pageSize;
     const firstY = this.touch ? 238 : 236;
     const step = this.touch ? 82 : 52;
-    this.items = this.rooms.slice(start, start + pageSize).map((room, i) =>
-      new RoomListItem(this.scene, firstY + i * step, room, () => this.connect(room.roomId)));
+    this.items = this.rooms
+      .slice(start, start + pageSize)
+      .map(
+        (room, i) =>
+          new RoomListItem(this.scene, firstY + i * step, room, () => this.connect(room.roomId)),
+      );
     if (this.items.length) this.add(this.items);
     const pages = Math.ceil(this.rooms.length / pageSize);
     this.prevPage.setVisible(pages > 1).setEnabled(page > 0);
     this.nextPage.setVisible(pages > 1).setEnabled(page + 1 < pages);
     this.empty.setVisible(!pages);
-    this.status.setPosition(452, pages ? 554 : 462).setColor(COLORS.muted)
-      .setText(pages ? "Page " + (page + 1) + " / " + pages : "Create a room to get started.");
+    this.status
+      .setPosition(452, pages ? 554 : 462)
+      .setColor(COLORS.muted)
+      .setText(pages ? `Page ${page + 1} / ${pages}` : "Create a room to get started.");
   }
 
   private async connect(id?: string) {

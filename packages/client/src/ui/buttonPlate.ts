@@ -3,7 +3,12 @@ import { PLATE } from "./theme";
 
 type Surface = "panel" | "selected" | "normal" | "hover" | "pressed";
 
-export function drawPlate(g: Phaser.GameObjects.Graphics, width: number, height: number, state: Surface) {
+export function drawPlate(
+  g: Phaser.GameObjects.Graphics,
+  width: number,
+  height: number,
+  state: Surface,
+) {
   const active = state === "selected" || state === "hover" || state === "pressed";
   const w = width / 2;
   const h = height / 2;
@@ -27,7 +32,13 @@ export function drawPlate(g: Phaser.GameObjects.Graphics, width: number, height:
   layer(0, PLATE.shadow);
   layer(2, active ? PLATE.gold : PLATE.steel);
   layer(4, PLATE.shadow);
-  const face = { selected: PLATE.crimson, panel: PLATE.panel, normal: PLATE.button, hover: 0xc62e1f, pressed: PLATE.pressed };
+  const face = {
+    selected: PLATE.crimson,
+    panel: PLATE.panel,
+    normal: PLATE.button,
+    hover: 0xc62e1f,
+    pressed: PLATE.pressed,
+  };
   layer(6, face[state]);
   g.fillStyle(active ? PLATE.shine : PLATE.edge).fillRect(14 - w, 2 - h, width - 28, 2);
   if (active) {

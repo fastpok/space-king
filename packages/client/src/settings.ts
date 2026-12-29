@@ -17,10 +17,17 @@ const DEFAULTS: GameSettings = {
 let current: GameSettings = { ...DEFAULTS };
 
 export function loadSettings(): GameSettings {
+  current = { ...DEFAULTS };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      current = { ...DEFAULTS, ...JSON.parse(raw) };
+    if (!raw) return current;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return current;
+    const record = parsed as Record<string, unknown>;
+    for (const key of Object.keys(DEFAULTS) as (keyof GameSettings)[]) {
+      if (typeof record[key] === "boolean") {
+        current[key] = record[key] as boolean;
+      }
     }
   } catch {
     current = { ...DEFAULTS };
@@ -32,10 +39,7 @@ export function getSettings(): GameSettings {
   return current;
 }
 
-export function setSetting<K extends keyof GameSettings>(
-  key: K,
-  value: GameSettings[K],
-): void {
+export function setSetting<K extends keyof GameSettings>(key: K, value: GameSettings[K]): void {
   current[key] = value;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(current));

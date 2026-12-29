@@ -1,5 +1,5 @@
-import Phaser from "phaser";
 import { DASH_DURATION_MS } from "@space-king/shared";
+import type Phaser from "phaser";
 import { CHARACTER_SHEETS } from "./characterAnims";
 
 export function loadCharacterAssets(scene: Phaser.Scene) {
@@ -18,7 +18,7 @@ export function createCharacterAnimations(scene: Phaser.Scene) {
     scene.anims.create({
       key: animationKey,
       frames: scene.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }),
-      frameRate: anim === "attack" ? frames * 1000 / DASH_DURATION_MS : rates[anim],
+      frameRate: anim === "attack" ? (frames * 1000) / DASH_DURATION_MS : rates[anim],
       repeat: anim === "attack" || anim === "death" ? 0 : -1,
     });
   }
