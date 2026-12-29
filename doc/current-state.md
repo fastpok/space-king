@@ -70,9 +70,9 @@ One role per player, selected in the lobby (or in the late-join picker).
 
 ## 4. Combat — Implemented
 
-- **Dash-attack**: pressing attack starts a downward dive. The hitbox is a
-  blade-shaped zone **below the attacker's feet**, the width of the body and
-  `ATTACK_HITBOX_REACH` tall — not the attacker's own body.
+- **Dash-attack**: pressing attack while airborne starts a downward dive. The
+  hitbox is a blade-shaped zone **below the attacker's feet**, the width of the
+  body and `ATTACK_HITBOX_REACH` tall — not the attacker's own body.
 - **Friendly fire is off**: only opposing-team targets can be hit.
 - **One hit per dash**: the server tracks which targets a given dash already
   hit, so a single dive cannot multi-hit the same player across ticks.
@@ -85,8 +85,8 @@ One role per player, selected in the lobby (or in the late-join picker).
 - **Drop on death**: a carried resource is dropped where the carrier died and
   can be picked up again immediately.
 
-Feedback on the client: a white hit flash, a death animation, and an optional
-green attack-hitbox debug overlay.
+Feedback on the client: a white hit flash, a death animation, and optional
+debug overlays (red server ghost, yellow body hitbox, magenta attack hitbox).
 
 ## 5. Resources and the economic game — Implemented
 
@@ -108,7 +108,7 @@ Blue and gold cargo terminals mark the delivery zones at the edges of the floor.
 - The lobby lists rooms from `GET /rooms` (proxied by Vite in dev, nginx in
   production). Players can refresh, create a room, or join one.
 - Max room size is 8. On join, the server auto-assigns the smaller team.
-- The browser shows six rooms per page. Inside a room, two rosters flank the team and role controls. Players can switch teams, pick a portrait and ready up.
+- The browser shows six rooms per page. Inside a room, two rosters flank the team and role controls. Players can switch teams, pick a role (with a team-coloured portrait) and mark ready (the button disables once ready; un-readying is not exposed in the UI).
 - Any player can press **Start Game**; the countdown begins immediately.
   **Ready state is currently cosmetic — starting does not require all players
   to be ready.**
@@ -146,9 +146,10 @@ prediction/reconciliation/interpolation.
 ## 8. UI, HUD, and settings — Partial
 
 Screens: **Menu**, **Lobby**, **Game**, **Rules**, **Settings**, plus an FPS
-overlay scene. All UI is built from a small design-system kit (theme tokens,
-typography scale, `Button`, `Panel`, `Label`, `RoomListItem`, `ToggleRow`) on
-top of a custom font and shared pixel-art panels.
+overlay scene (plus `BootScene` as the loader between menu and lobby). All UI
+is built from a small design-system kit (theme tokens, typography scale,
+stepped plate drawing, `Button`, `Panel`, `Label`, `RoomListItem`, `ToggleRow`,
+`RoomBrowser`, `Roster`) on top of a custom font and shared pixel-art panels.
 
 Implemented:
 
@@ -159,13 +160,17 @@ Implemented:
 - In-game HUD: team kill/resource progress in two team-coloured readouts above the arena.
 - Game-over panel showing winner and win condition; auto-return to lobby after
   five seconds and a manual "Back to lobby" button.
+- Touch controls on phones: on-screen LEFT/RIGHT/JUMP/DIVE buttons support
+  multi-touch and latch quick taps for the next 60 Hz input tick; a portrait
+  overlay asks the player to rotate to landscape, and menus, lobby controls and
+  the room list use larger touch targets on touch devices.
 
 Missing / partial:
 
 - No full HUD (team roster, role/team marker, respawn timer, match timer).
 - No rematch flow.
-- HP bars are drawn for every player, but at 1 HP they convey almost nothing.
-- No mobile/touch controls; keyboard only.
+- No health UI (everyone dies in one hit, so there is nothing to show).
+- No gamepad controls; keyboard and touch only. Phones play in landscape only.
 
 ## 9. Art and animation — Implemented
 
@@ -212,15 +217,36 @@ Details: [deploy.md](./deploy.md).
 ## 14. Testing — Partial
 
 - **Vitest** runs from the repo root (`pnpm test`) over
-  `packages/*/src/**/*.test.ts`.
-- Unit suites include:
-  - `physics.test.ts` — gravity, flight, Worker jump, dash gating/landing,
-    ground collision, `stepBody`.
-  - `roles.test.ts` — role decoding and capability flags.
-  - `animationDirector.test.ts` — animation priority, facing, hit flash,
-    death transition.
-- Playwright drives menu navigation, settings, room creation, movement and a
-  second player joining a running match through the role picker.
+  `packages/*/src/**/*.test.ts`. `vitest.config.mts` aliases
+  `@space-king/shared` to its source so unit tests do not need a prior
+  `build:shared`.
+- Unit suites:
+  - `shared/src/physics.test.ts` — gravity, flight, Worker jump, dash
+    gating/landing, ground collision, `stepBody`.
+  - `shared/src/roles.test.ts` — role decoding and capability flags.
+  - `shared/src/map.test.ts` — team bases, resource spawn symmetry, dock
+    mirroring and Worker traversal of every dock.
+  - `server/src/rooms/match/combat.test.ts` — blade hitbox, friendly fire,
+    dead/already-hit targets, reach.
+  - `server/src/rooms/match/resources.test.ts` — base delivery overlap and
+    pickup range.
+  - `server/src/rooms/match/victory.test.ts` — military/economic thresholds
+    and precedence.
+  - `server/src/rooms/match/phase.test.ts` — countdown/gameover timer math.
+  - `client/src/anims/animationDirector.test.ts` — animation priority,
+    facing, hit flash, death transition.
+  - `client/src/anims/spriteSheets.test.ts` — PNG grid dimensions and frame
+    counts match `characterAnims.ts`.
+  - `client/src/input/touchInput.test.ts` — per-pointer hold/release,
+    multi-touch, tap latches and cancellation reset.
+- Playwright E2E (`e2e/*.spec.ts`) covers menu navigation, rules, settings
+  (including FPS toggle), room creation/ready/start, predicted movement
+  reconciliation, an airborne dash-attack incrementing `attackSeq`, a
+  second player joining a running match through the late-join role picker, and
+  phone play with touch controls, multi-touch and the portrait rotate overlay.
+- Not covered yet: a headless `GameRoom` lifecycle harness (join/leave,
+  combat/pickup/delivery through room ticks, victory and reset) — tracked as
+  `TD-5` in `doc/tasks.md`.
 
 ## 15. Summary of known gaps
 
@@ -229,11 +255,12 @@ Details: [deploy.md](./deploy.md).
 | Combat balance | Needs playtest | Flight/dash feel and role balance have not had a real tuning pass. |
 | Audio | Missing | No sound or music. |
 | HUD | Partial | Only score readout; no roster/timer/respawn UI. |
+| Mobile | Partial | Touch controls and landscape phone layout; no portrait layout, gamepad, or reconnect. |
 | Rematch | Missing | Room auto-resets, but there is no rematch button. |
 | Bots | Missing | No AI or "Add Bot". |
 | Ready gating | Missing | Start ignores ready state. |
 | Reconnect | Missing | Dropping the socket loses the match. |
 | Map pipeline | Partial | Hand-authored rectangles, no Tiled import. |
-| Tests / CI | Partial | Shared/client logic only; no server or E2E tests. |
+| Tests / CI | Partial | Vitest covers shared/server rules and client animation assets; Playwright covers menus, prediction and late join. No headless `GameRoom` lifecycle harness yet. |
 
 Concrete work items for these gaps are tracked in [tasks.md](./tasks.md).

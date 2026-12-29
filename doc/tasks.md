@@ -87,8 +87,8 @@ kept only as a compressed "Done" record at the bottom.
   _Done when:_ a brief disconnect resumes in place with score and carry state.
 
 - [ ] **GAME-3 · P2 — Level authoring via Tiled**
-  Replace the hand-authored `LEVEL_RECTS` with a Tiled JSON import and a
-  documented map pipeline.
+  Replace the hand-authored dock rectangles in `shared/src/map.ts` with a
+  Tiled JSON import and a documented map pipeline.
   _Done when:_ a new map can be added without editing TypeScript.
 
 - [ ] **GAME-4 · P2 — Match timer / sudden death**
@@ -96,9 +96,16 @@ kept only as a compressed "Done" record at the bottom.
   spawns or a shrinking safe area) so stalemates resolve.
   _Done when:_ every match reaches a result without manual intervention.
 
-- [ ] **UI-3 · P2 — Touch and gamepad controls**
-  Add on-screen controls for mobile and standard gamepad mapping.
-  _Done when:_ a match can be played without a keyboard.
+- [x] **UI-3 · P2 — Touch controls and phone layout**
+  On-screen LEFT/RIGHT/JUMP/DIVE buttons with multi-touch, tap latching,
+  landscape-only rotate overlay, mobile viewport CSS and enlarged touch targets
+  in menus, lobby and the room list.
+  _Done when:_ a match can be played without a keyboard on a phone in landscape.
+
+- [ ] **UI-4 · P2 — Gamepad controls**
+  Add standard Gamepad API mapping for movement, jump/fly and dive (enable
+  `input.gamepad` in the Phaser config).
+  _Done when:_ a match can be played with a standard gamepad without a keyboard.
 
 - [ ] **GAME-5 · P2 — Spectator / late-join polish**
   Spectator mode for eliminated or waiting players, and a clearer late-join
@@ -155,7 +162,7 @@ this file; full detail remains in git history.
 - [x] **Testing** — Vitest setup with physics, roles, animation-director, map,
   combat, resources, victory, phase-timer and sprite-sheet suites;
   Playwright E2E covers the menu and the predicted-movement match flow.
-- [x] **Dependencies** — Phaser 4.2.1, Colyseus 0.18, Schema 5, Vite 8.4,
+- [x] **Dependencies** — Phaser 4.3.0, Colyseus 0.18, Schema 5, Vite 8.4,
   Vitest 5, Express 5.3; build, type-check, tests, and a live room join pass.
 - [x] **Bug fixes** — the rules screen no longer calls the King "tough", the
   meaningless 1 HP bar overlay was removed, and attack no longer burns its

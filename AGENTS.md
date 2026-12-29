@@ -20,7 +20,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
 ```
 
 ## Stack
-- **Client**: TypeScript + Phaser 4.2 + Vite 8 + Colyseus SDK (`@colyseus/sdk` ^0.18.x) — entry `packages/client/index.html` → `src/main.ts`
+- **Client**: TypeScript + Phaser 4.3 + Vite 8 + Colyseus SDK (`@colyseus/sdk` ^0.18.x) — entry `packages/client/index.html` → `src/main.ts`
 - **Server**: TypeScript + Colyseus 0.18 (`@colyseus/core` ^0.18.x, `@colyseus/ws-transport`) + Express — entry `packages/server/src/index.ts`, run with `tsx watch`
 - **Shared**: TypeScript types + Colyseus Schema (`@colyseus/schema` v5). Export barrel at `src/index.ts`.
 - Workspace root has `concurrently` for running `dev:server` + `dev:client` together.
@@ -39,6 +39,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
   - `packages/server/src/rooms/match/*.test.ts` — combat, resources, victory, phase
   - `packages/client/src/anims/animationDirector.test.ts` — animation priority/facing/hit flash
   - `packages/client/src/anims/spriteSheets.test.ts` — PNG grids match `characterAnims.ts`
+  - `packages/client/src/input/touchInput.test.ts` — touch pointers, multi-touch, tap latches
 - Type-check with `pnpm run type-check`; full build with `pnpm run build`.
 - E2E tests use **Playwright Test** (`pnpm test:e2e`). `playwright.config.ts`
   starts the server and client automatically; suites live in `e2e/*.spec.ts`.
@@ -70,7 +71,7 @@ pnpm run dev              # start both concurrently (requires build:shared)
 - Skills live in `.agents/skills` (OpenCode discovers this directory natively).
   Reinstall with `npx skills add <source> --skill <name> --agent opencode --copy -y`.
 - `.agents/skills/space-king` — project-specific rules and change map.
-- Official Phaser 4 skills (`.agents/skills/*`) describe Phaser **4.3**; the project is on **4.2.1**. Check that an API exists before using 4.3-only features (SDF shapes, some filter/audio additions).
+- Official Phaser 4 skills (`.agents/skills/*`) describe Phaser **4.3**, which matches the project's installed version. Check the installed types before using newer or optional APIs.
 - `colyseus` — official Colyseus 0.18 / Schema 5 skill; use it before changing rooms, schema, or SDK calls.
 - `pixel-art-sprites` — palette, silhouette, sprite-sheet, and animation review guidance.
 - `playwright-cli` / `playwright-trace` / `playwright-component-testing` — installed with `npx playwright init-skills --loop agents`; browser automation, trace inspection, and component-test guidance.

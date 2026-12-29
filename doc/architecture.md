@@ -50,12 +50,21 @@ space-king/
 │   │   ├── roles.ts              # ROLE_CONFIG, RoleKey, decodeRole
 │   │   ├── schema.ts             # Colyseus schemas
 │   │   ├── physics.ts            # EntityBody + deterministic simulation
-│   │   ├── map.ts                # level rectangles → MapData
+│   │   ├── map.ts                # dock rectangles → MapData, bases, spawns
 │   │   ├── physics.test.ts
-│   │   └── roles.test.ts
+│   │   ├── roles.test.ts
+│   │   └── map.test.ts
 │   ├── server/src/
 │   │   ├── index.ts              # Colyseus bootstrap + /rooms endpoint
-│   │   └── rooms/GameRoom.ts     # match lifecycle and game rules
+│   │   └── rooms/
+│   │       ├── GameRoom.ts       # lifecycle, state/networking, wiring
+│   │       └── match/            # pure match rules + unit tests
+│   │           ├── session.ts    # PlayerSession (body, dash tracking)
+│   │           ├── combat.ts     # blade-zone hit detection
+│   │           ├── resources.ts  # pickup range + base delivery
+│   │           ├── victory.ts    # military/economic evaluation
+│   │           ├── phase.ts      # countdown/gameover timer math
+│   │           └── *.test.ts
 │   └── client/
 │       ├── index.html
 │       ├── vite.config.ts
@@ -66,17 +75,21 @@ space-king/
 │           ├── anims/
 │           │   ├── characterAnims.ts      # sheet definitions + anim keys
 │           │   ├── animationDirector.ts   # pure animation decision
-│           │   ├── animationDirector.test.ts
-│           │   └── index.ts               # loading + registration
-│           ├── input/InputManager.ts
-│           ├── render/arena.ts
+│           │   ├── index.ts               # loading + registration
+│           │   └── *.test.ts
+│           ├── input/            # InputManager, TouchControls, touchInput, device
+│           ├── render/arena.ts   # sky, docks, floor, bases, resources
 │           ├── scenes/           # Menu, Boot, Lobby, Game, Fps, Settings, Rules
-│           └── ui/               # theme, typography, reusable components
+│           └── ui/
+│               ├── theme.ts / typography.ts / buttonPlate.ts / menuBackdrop.ts
+│               ├── RoomBrowser.ts / Roster.ts
+│               └── components/   # Button, Panel, Label, RoomListItem, ToggleRow
 ├── Dockerfile
 ├── docker-compose.yml
 ├── nginx.conf
 ├── e2e/                          # Playwright specs + helpers
 ├── playwright.config.ts          # auto-starts server/client for E2E
+├── vitest.config.mts             # unit test root + shared source alias
 ├── .github/workflows/ci.yml      # type-check, unit tests, build, E2E
 ├── package.json                  # workspace scripts
 ├── pnpm-workspace.yaml
@@ -134,16 +147,18 @@ Simulation is split for testability:
   integration, then AABB collision against the tile grid (horizontal, floor,
   ceiling), world-edge clamps, dash cancellation on landing.
 - `stepBody(body, map, input | null, dt)` — the exact one-tick sequence used by
-  both sides. `null` input means "keep applying existing state" (server input
-  queue underrun).
+  both sides. `null`/missing input means "keep applying existing state"
+  (used in tests and as a defensive fallback).
 
 ### 3.5 `map.ts`
 
-The level is a list of symmetric rectangles (`LEVEL_RECTS`) turned into a tile
-grid (`LEVEL_MAP`) and then into a collision-friendly `MapData` with
-`isSolid(col, row)`. The client draws the same dock rectangles using girder sprites.
-`FLOOR_TOP_Y`, `TEAM_BASES` and `RESOURCE_SPAWNS` keep collision,
-deliveries and artwork aligned.
+Orbital Shipyard is built from the blue `leftDocks` rectangles, mirrored into
+`DOCKS.gold`, plus the floor strip. `buildLevelMap` turns those rectangles
+into a tile grid (`LEVEL_MAP`) and `createMapData` into a collision-friendly
+`MapData` with `isSolid(col, row)`. The client draws the same `DOCKS`
+rectangles using girder sprites. `FLOOR_TOP_Y`, `TEAM_BASES`,
+`getTeamBase()` and `RESOURCE_SPAWNS` keep collision, deliveries, spawns and
+artwork aligned.
 
 ## 4. Server package
 
@@ -155,12 +170,17 @@ max clients, metadata). Listens on `PORT` or 2567.
 
 ### 4.2 `GameRoom.ts`
 
-One class owns the whole match.
+`GameRoom` owns the match lifecycle, networked state and networking hooks.
+Pure rules (combat hitboxes, resource delivery/pickup, victory evaluation,
+timer math) are extracted into `rooms/match/` so they can be unit-tested
+without a room instance.
 
 **Lifecycle**
 
-- `onCreate` — initializes state, map, max clients (8), resources; registers
-  message handlers; starts the simulation interval and patch rate.
+- `onCreate` — initializes state, map, max clients (8), resources and metadata;
+  registers message handlers; defines the `MoveInput` channel via
+  `defineInput`; configures `setFixedTimestep(..., 60)` and
+  `setPatchRate(SNAPSHOT_RATE)` (20 Hz).
 - `onJoin` — rejects joins during `gameover`; assigns the smaller team; creates
   a `PlayerSchema`; spawns a body/session immediately in `lobby`, or marks the
   player `pending` (no body, `alive = false`) when joining mid-match.
@@ -171,19 +191,21 @@ One class owns the whole match.
 
 `state.players` (networked) and the private `sessions` map (simulation) are
 parallel structures keyed by `sessionId`. A `PlayerSession` bundles the body,
-input queue, last input, per-dash hit set, and dash edge-state. Pending players
+the per-dash `dashHits` set and the `wasDashing` edge flag. Pending players
 have a `PlayerSchema` but no session.
 
 **Messages**
 
 | Message | Effect |
 |---|---|
-| `input` | Validates and queues one input frame (one consumed per tick). |
-| `ready` | Lobby-only ready flag. |
-| `selectRole` | Validates role, enforces one King per team; allowed in lobby or while pending. |
-| `selectTeam` | Switches team, adjusts counts, demotes a conflicting King, moves spawn point. |
+| `ready` | Lobby-only; sets the player's boolean `ready` flag. Starting ignores it (see `NET-1`). |
+| `selectRole` | Validates role and enforces one King per team; allowed in lobby or while pending. |
+| `selectTeam` | Switches team, adjusts counts, demotes a conflicting King, moves spawn point; allowed in lobby or while pending. |
 | `startGame` | Lobby-only; starts the countdown. Does **not** check ready state. |
-| `confirmJoin` | Late joiner locks in team/role and gets a body/session mid-match. |
+| `confirmJoin` | Late joiner locks in team/role and gets a body/session. |
+
+Player movement/attack input is not a message handler: it uses the Colyseus
+0.18 `defineInput(MoveInput)` input channel, consumed once per fixed tick.
 
 **Phases**
 
@@ -191,13 +213,15 @@ have a `PlayerSchema` but no session.
 - `countdown` — `countdownMs` ticks down; then `startGame()` applies the final
   team/role stats to bodies, revives everyone, resets scores/resources, and
   enters `playing`.
-- `playing` — accumulator-driven fixed 60 Hz loop (250 ms catch-up clamp).
-- `gameover` — waits five seconds, then `resetToLobby()`.
+- `playing` — `gameLoop` runs on the framework's fixed 60 Hz timestep:
+  `updateGameplay(dt)` steps alive bodies, resolves dash hits and updates
+  resources.
+- `gameover` — waits five seconds via `tickTimer`, then `resetToLobby()`.
 
 **Per-tick gameplay** (`updateGameplay`)
 
-1. Skip bodies waiting to respawn; decrement their timer (the schema is still
-   updated so clients can show the death state).
+1. Skip bodies waiting to respawn; decrement their timer and sync the schema
+   so clients can show the death state.
 2. Consume one buffered input with `this.inputs.get(sessionId).next()`; an
    empty tick synthesizes all-false input via `defineInput({ idle: true })`.
 3. `stepBody(...)`.
@@ -226,25 +250,34 @@ resources, un-readies everyone, and returns bodies to spawns.
 registers all scenes. `MenuScene` is the entry point.
 
 ```
-MenuScene ──PLAY──▶ BootScene ──connected──▶ LobbyScene ──playing──▶ GameScene
+MenuScene ──PLAY──▶ BootScene ──loaded──▶ LobbyScene ──playing──▶ GameScene
    ▲                    │                        ▲                       │
    └────BACK────────────┴──gameover/lobby────────┘◀──────────────────────┘
 ```
 
-`MenuScene` loads the arena, menu poster, logo and idle strips. `BootScene` loads the remaining strips, registers
-animations, creates the Colyseus `Client`, and chooses the URL:
+`MenuScene` loads the arena, menu poster, logo and idle strips. `BootScene`
+loads the remaining strips, registers animations, and creates the Colyseus
+`Client` with a URL chosen by environment:
 
 - dev: `ws://<hostname>:2567` (direct)
 - production: `ws(s)://<location.host>` (nginx proxies)
 
+`new Client(url)` only stores the URL; the actual WebSocket connection is
+established when `LobbyScene`/`RoomBrowser` creates or joins a room. Connection
+errors are shown in the lobby ("Connection failed"), not in `BootScene`.
+
 ### 5.2 LobbyScene
 
-Uses `RoomBrowser` to fetch and paginate `GET /rooms`, manages room connections
-and the in-room UI. After joining it waits for the first `onStateChange` before
-deciding whether this is a late join (schema defaults would otherwise always
-look like `lobby`). It sends `selectTeam`, `selectRole`, `ready`, `startGame`,
-or `confirmJoin`. On `playing` it hands the room to `GameScene`. Two fixed roster
-columns flank a central team and role picker. The countdown replaces the picker.
+Uses `RoomBrowser` to fetch and paginate `GET /rooms` (six per page), manages room
+connections and the in-room UI. After joining it waits for the first
+`onStateChange` before deciding whether this is a late join (schema defaults
+would otherwise always look like `lobby`). It sends `selectTeam`, `selectRole`,
+`ready`, `startGame`, or `confirmJoin`. On `playing` it hands the room to
+`GameScene`. Two fixed roster columns (`ui/Roster.ts`) flank a central team and
+role picker. The countdown replaces the picker; a late joiner gets the same
+picker with a `JOIN GAME` button (`confirmJoin`) and enters `GameScene`
+immediately. Returning from a `gameover` room shows an intermission label until
+the server resets to `lobby`.
 
 ### 5.3 GameScene
 
@@ -267,8 +300,9 @@ The largest client file; responsibilities:
   the carrier's rendered sprite so it does not lag a network tick behind.
 - **HUD / game over** — team progress labels and the winner panel.
 
-Scene re-entry leaks were fixed by `children.removeAll(true)` plus explicit
-removal of listeners/tweens on `shutdown`.
+Scene re-entry cleanup happens on `shutdown`: the input manager is destroyed,
+the room state listener is removed, `Predict` is disposed, and
+`children.removeAll(true)` clears all scene objects.
 
 ### 5.4 Animation pipeline
 
@@ -279,23 +313,32 @@ removal of listeners/tweens on `shutdown`.
   physics window.
 - `animationDirector.ts` is pure and Phaser-free: given alive/attack/hit state
   and movement data, it returns death/attack/movement, facing, hit-flash, and
-  death-transition flags. This is what the unit tests cover.
+  death-transition flags. `animationDirector.test.ts` covers those decisions;
+  `spriteSheets.test.ts` checks that each PNG strip's pixel grid matches the
+  frame count and size declared in `characterAnims.ts`.
 
 ### 5.5 Input and settings
 
 `InputManager` listens on the window, tracks a key map, prevents default for
 game keys, and exposes a boolean `InputState`. It supports A/D + arrows and
-Russian layout equivalents, plus J/О for attack.
+Russian layout equivalents, plus J/О for attack. On touch devices it merges a
+second source: `TouchControls` draws four on-screen buttons in the game canvas
+and feeds `TouchInput`, a pure per-pointer tracker with jump/attack tap latches
+so a quick tap is not lost between 60 Hz input samples. `device.ts` detects
+touch devices; `main.ts` raises `input.activePointers` to 4 and adds the
+`touch-device` class used by the portrait rotate overlay in `index.html`.
 
 `settings.ts` persists `showFps`, `showServerGhost`, `showHitboxes`, and
 `showAttackHitboxes` under `space-king-settings`.
 
 ### 5.6 UI kit
 
-`ui/theme.ts` (colors, font sizes, spacing) and
-`ui/typography.ts` (variant scale + font loading) feed reusable
-`Button`/`Panel`/`Label`/`RoomListItem`/`ToggleRow` components. All screens are
-assembled from these rather than ad-hoc text objects.
+`ui/theme.ts` (colors, font sizes, spacing), `ui/typography.ts` (variant scale
++ font loading), `ui/buttonPlate.ts` (stepped pixel plates) and
+`ui/menuBackdrop.ts` (shared menu frame/backdrop) feed reusable components:
+`Button`, `Panel`, `Label`, `RoomListItem`, `ToggleRow`, plus the higher-level
+`RoomBrowser` and `Roster`. Screens are assembled from these rather than
+ad-hoc text objects.
 
 ## 6. Network contract
 
@@ -376,7 +419,9 @@ feels fair; rewind is the next step if players report "I clearly hit them".
   anything that imports `@space-king/shared` outside Vite.
 - Client dev server: Vite on port 3000, proxies `/rooms` to 2567, listens on all
   interfaces for LAN.
-- Tests: Vitest at the repo root over `packages/*/src/**/*.test.ts`.
+- Tests: Vitest at the repo root over `packages/*/src/**/*.test.ts`
+  (`vitest.config.mts` aliases `@space-king/shared` to its source);
+  Playwright E2E under `e2e/`.
 - Production: multi-stage Dockerfile builds all packages; the server image runs
   `packages/server/dist/index.js`; the nginx image serves `packages/client/dist`
   and proxies API/WebSocket traffic to the server container.
@@ -388,6 +433,6 @@ See [deploy.md](./deploy.md) for the full production and LAN setup.
 
 - `PlayerSchema` defaults (`hp = 3`) no longer match the 1 HP design.
 - No reconnect/resume, no spectator mode, no server-side bot framework.
-- Playwright covers the menu, prediction and a two-client late join. Multiplayer combat still needs integration coverage.
+- Playwright covers the menu, prediction, dash-attack and a two-client late join. Multiplayer combat, pickup/delivery and reset still need headless `GameRoom` integration coverage (`TD-5`).
 
 These are tracked as actionable items in [tasks.md](./tasks.md).

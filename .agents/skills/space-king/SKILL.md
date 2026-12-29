@@ -5,7 +5,7 @@ description: "Use this skill when working on the Space King game itself: gamepla
 
 # Space King — Project Guide
 
-Browser-based 2D platformer PvP: Phaser 4.2 client, Colyseus 0.18 server, shared
+Browser-based 2D platformer PvP: Phaser 4.3 client, Colyseus 0.18 server, shared
 deterministic physics. Two teams (Blue/Gold), three roles (King/Soldier/Worker),
 jetpack flight, downward dash-attack, and two win conditions.
 
@@ -52,8 +52,9 @@ Do not use `pkill`, `killall`, or SIGTERM on project processes.
 
 ## Skills
 
-- **Phaser skills** (`.agents/skills/*`) target Phaser 4.3, but the project runs
-  **4.2.1**. APIs new in 4.3 may not exist; check the installed types before use.
+- **Phaser skills** (`.agents/skills/*`) target Phaser 4.3, which matches the
+  project's installed version. Check the installed types before using optional
+  or newer APIs.
 - **`colyseus`** covers the 0.18 / Schema 5 APIs the server now uses (rooms,
   schema, SDK, reconnection, prediction). Load it before changing server
   messages or schema.
