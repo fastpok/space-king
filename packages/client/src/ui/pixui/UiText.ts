@@ -5,6 +5,7 @@ import { type Component, type ComponentConfig, PhaserObject } from "./vendor";
 export type UiTextConfig = ComponentConfig & {
   text: string;
   variant?: TextVariant;
+  fontSize?: number;
   color?: string;
   backgroundColor?: string;
   paddingX?: number;
@@ -14,12 +15,19 @@ export type UiTextConfig = ComponentConfig & {
 /** A PixUI component wrapping the game's web-font `Phaser.GameObjects.Text`. */
 export class UiText extends PhaserObject<Phaser.GameObjects.Text> {
   constructor(parent: Component, cfg: UiTextConfig) {
-    const { text, variant = "body", color, backgroundColor, paddingX, paddingY, ...layout } = cfg;
-    super(
-      parent,
-      (scene) => new Phaser.GameObjects.Text(scene, 0, 0, text, styleFor(variant, color)),
-      layout,
-    );
+    const {
+      text,
+      variant = "body",
+      fontSize,
+      color,
+      backgroundColor,
+      paddingX,
+      paddingY,
+      ...layout
+    } = cfg;
+    const style = styleFor(variant, color);
+    if (fontSize !== undefined) style.fontSize = `${fontSize}px`;
+    super(parent, (scene) => new Phaser.GameObjects.Text(scene, 0, 0, text, style), layout);
     if (backgroundColor) this.internal.setBackgroundColor(backgroundColor);
     if (paddingX !== undefined || paddingY !== undefined) {
       this.internal.setPadding(paddingX ?? 0, paddingY ?? 0);

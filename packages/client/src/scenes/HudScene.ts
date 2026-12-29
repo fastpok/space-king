@@ -47,14 +47,14 @@ export class HudScene extends Phaser.Scene {
     this.mount = createUiMount(this);
 
     this.blueScore = this.mount.add(ScorePanel, {
-      left: 140,
+      left: 170,
       top: 8,
       team: "blue",
       killsTarget: KING_KILLS_TO_WIN,
       resourcesTarget: RESOURCE_WIN_SCORE,
     });
     this.goldScore = this.mount.add(ScorePanel, {
-      left: 800,
+      left: 830,
       top: 8,
       team: "gold",
       killsTarget: KING_KILLS_TO_WIN,
