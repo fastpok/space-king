@@ -11,6 +11,6 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@colyseus/schema": "^5.0.52"
+    "@colyseus/schema": "^5.0.53"
   }
 }

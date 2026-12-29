@@ -10,11 +10,11 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@colyseus/sdk": "^0.18.10",
-    "phaser": "^4.2.1",
-    "@space-king/shared": "workspace:*"
+    "@colyseus/sdk": "^0.18.11",
+    "@space-king/shared": "workspace:*",
+    "phaser": "^4.3.0"
   },
   "devDependencies": {
-    "vite": "^8.4.1"
+    "vite": "^8.4.6"
   }
 }
