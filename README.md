@@ -2,7 +2,7 @@
 
 This is an attempt to build a game similar to Killer Queen with the help of an LLM.
 
-Browser-based 2D platformer PvP game with multiplayer. Two teams fight on a symmetrical arena, each with a King and Soldiers.
+Browser-based 2D platformer PvP game with multiplayer. Two teams fight on a symmetrical arena, each choosing between a King, Soldiers and Workers.
 
 ## Tech Stack
 

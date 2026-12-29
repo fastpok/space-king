@@ -35,10 +35,10 @@ Browser                          VPS
 
 `BootScene.ts` builds the WebSocket URL from `window.location`:
 
-- **dev** (`localhost`) → `ws://localhost:2567` (direct to Colyseus)
-- **prod** → `wss://${location.host}` — same host and port as the page, uses WSS because the page is loaded over HTTPS
+- **dev** → `ws://${location.hostname}:2567` (direct to Colyseus; works for localhost and LAN hosts)
+- **prod** → `ws(s)://${location.host}` — same host and port as the page, uses WSS because the page is loaded over HTTPS
 
-`location.host` includes the port automatically when it's non-standard (e.g. `domain:18443`), so no port is hardcoded anywhere.
+`Client` is constructed with that URL in `BootScene`, but the WebSocket connection is only opened when the lobby creates or joins a room; connection failures appear there as `Connection failed`. `location.host` includes the port automatically when it's non-standard (e.g. `domain:18443`), so no port is hardcoded anywhere.
 
 Server API calls (`/rooms`, `/matchmake`) use relative URLs — same origin, no CORS needed in either dev or prod.
 
