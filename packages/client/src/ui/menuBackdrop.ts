@@ -17,19 +17,22 @@ export function menuFrame(
   scene: Phaser.Scene,
   title: string,
   back: () => void = () => scene.scene.start("MenuScene"),
+  options: { backButton?: boolean } = {},
 ) {
   drawMenuBackdrop(scene);
   scene.add.image(1080, 70, "ui-logo").setScale(0.75);
   const heading = new Label(scene, 64, 68, title, "title").setOrigin(0, 0.5);
   scene.add.rectangle(640, 120, 1152, 2, PLATE.steel);
   scene.add.rectangle(144, 120, 160, 4, PLATE.gold);
-  const touch = isTouchDevice();
-  new Button(scene, 156, 656, "<  BACK", {
-    width: 184,
-    ...(touch ? { height: 72, large: true } : {}),
-    variant: "secondary",
-    onClick: back,
-  });
+  if (options.backButton !== false) {
+    const touch = isTouchDevice();
+    new Button(scene, 156, 656, "<  BACK", {
+      width: 184,
+      ...(touch ? { height: 72, large: true } : {}),
+      variant: "secondary",
+      onClick: back,
+    });
+  }
   scene.input.keyboard?.once("keydown-ESC", back);
   return heading;
 }

@@ -1,13 +1,13 @@
 import type Phaser from "phaser";
 import { PLATE } from "./theme";
 
-type Surface = "panel" | "selected" | "normal" | "hover" | "pressed";
+export type PlateSurface = "panel" | "selected" | "normal" | "hover" | "pressed";
 
 export function drawPlate(
   g: Phaser.GameObjects.Graphics,
   width: number,
   height: number,
-  state: Surface,
+  state: PlateSurface,
 ) {
   const active = state === "selected" || state === "hover" || state === "pressed";
   const w = width / 2;
