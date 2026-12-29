@@ -97,7 +97,7 @@ kept only as a compressed "Done" record at the bottom.
   _Done when:_ every match reaches a result without manual intervention.
 
 - [x] **UI-3 · P2 — Touch controls and phone layout**
-  On-screen LEFT/RIGHT/JUMP/DIVE buttons with multi-touch, tap latching,
+  Translucent on-screen icon buttons (left/right, jump, dive) with multi-touch, tap latching,
   landscape-only rotate overlay, mobile viewport CSS and enlarged touch targets
   in menus, lobby and the room list.
   _Done when:_ a match can be played without a keyboard on a phone in landscape.

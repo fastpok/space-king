@@ -160,8 +160,9 @@ Implemented:
 - In-game HUD: team kill/resource progress in two team-coloured readouts above the arena.
 - Game-over panel showing winner and win condition; auto-return to lobby after
   five seconds and a manual "Back to lobby" button.
-- Touch controls on phones: on-screen LEFT/RIGHT/JUMP/DIVE buttons support
-  multi-touch and latch quick taps for the next 60 Hz input tick; a portrait
+- Touch controls on phones: translucent on-screen icon buttons (left/right,
+  jump, dive) support multi-touch and latch quick taps for the next 60 Hz
+  input tick; a portrait
   overlay asks the player to rotate to landscape, and menus, lobby controls and
   the room list use larger touch targets on touch devices.
 

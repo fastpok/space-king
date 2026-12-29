@@ -1,12 +1,10 @@
 import Phaser from "phaser";
 import type { InputState } from "./InputManager";
 import { TouchInput, type TouchAction } from "./touchInput";
-import { drawPlate } from "../ui/buttonPlate";
-import { Label, COLORS } from "../ui";
+import { PLATE } from "../ui/theme";
 
 interface ButtonSpec {
   action: TouchAction;
-  text: string;
   x: number;
   y: number;
   size: number;
@@ -15,16 +13,66 @@ interface ButtonSpec {
 // Laid out in the 1280x720 game space, in the bottom corners so both thumbs
 // can rest on the controls while the arena stays visible in the middle.
 const BUTTONS: ButtonSpec[] = [
-  { action: "left", text: "LEFT", x: 112, y: 612, size: 124 },
-  { action: "right", text: "RIGHT", x: 264, y: 612, size: 124 },
-  { action: "jump", text: "JUMP", x: 1160, y: 600, size: 136 },
-  { action: "attack", text: "DIVE", x: 1000, y: 636, size: 124 },
+  { action: "left", x: 112, y: 612, size: 124 },
+  { action: "right", x: 264, y: 612, size: 124 },
+  { action: "jump", x: 1160, y: 600, size: 136 },
+  { action: "attack", x: 1000, y: 636, size: 124 },
 ];
+
+// 8x8 pixel-art glyphs, drawn as plates so the controls keep the game's look
+// without depending on the display font having arrow characters.
+const ICONS: Record<TouchAction, string[]> = {
+  left: [
+    "...###..",
+    "..###...",
+    ".###....",
+    "###.....",
+    "###.....",
+    ".###....",
+    "..###...",
+    "...###..",
+  ],
+  right: [
+    "..###...",
+    "...###..",
+    "....###.",
+    ".....###",
+    ".....###",
+    "....###.",
+    "...###..",
+    "..###...",
+  ],
+  jump: [
+    "...##...",
+    "..####..",
+    ".######.",
+    "########",
+    "...##...",
+    "...##...",
+    "...##...",
+    "...##...",
+  ],
+  attack: [
+    "...##...",
+    "...##...",
+    "...##...",
+    "...##...",
+    "########",
+    ".######.",
+    "..####..",
+    "...##...",
+  ],
+};
+
+const ICON_CELL = 8;
+const ICON_GRID = 8;
+const ICON_COLOR = 0xfff5dc;
+const ICON_ACTIVE_COLOR = 0xffed97;
 
 class TouchButton {
   readonly container: Phaser.GameObjects.Container;
   private readonly bg: Phaser.GameObjects.Graphics;
-  private readonly label: Phaser.GameObjects.Text;
+  private readonly icon: Phaser.GameObjects.Graphics;
   private readonly zone: Phaser.GameObjects.Zone;
   private readonly size: number;
   private interactive = true;
@@ -38,10 +86,10 @@ class TouchButton {
     this.size = spec.size;
     this.container = scene.add.container(spec.x, spec.y).setName("touch-" + spec.action);
     this.bg = scene.add.graphics();
-    this.label = new Label(scene, 0, 0, spec.text, "heading", COLORS.text);
+    this.icon = scene.add.graphics();
     this.zone = scene.add.zone(0, 0, spec.size, spec.size).setName("touch-" + spec.action + "-hit");
     this.zone.setInteractive();
-    this.container.add([this.bg, this.label, this.zone]);
+    this.container.add([this.bg, this.icon, this.zone]);
 
     this.zone.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       this.input.press(spec.action, pointer.id);
@@ -61,9 +109,34 @@ class TouchButton {
 
   refresh(): void {
     const pressed = this.input.isPressed(this.spec.action);
-    drawPlate(this.bg, this.size, this.size, pressed ? "pressed" : "normal");
-    this.container.setAlpha(pressed ? 1 : 0.86);
-    this.label.setY(pressed ? 2 : 0);
+    this.drawButton(pressed);
+    this.bg.setAlpha(pressed ? 0.82 : 0.45);
+    this.drawIcon(pressed);
+    this.icon.setAlpha(pressed ? 1 : 0.72);
+  }
+
+  private drawButton(pressed: boolean): void {
+    const r = this.size / 2;
+    this.bg.clear();
+    this.bg.fillStyle(PLATE.shadow, 1).fillCircle(0, 3, r - 1);
+    this.bg.fillStyle(pressed ? PLATE.gold : PLATE.steel, 1).fillCircle(0, 0, r - 3);
+    this.bg.fillStyle(PLATE.shadow, 1).fillCircle(0, 0, r - 7);
+    this.bg.fillStyle(pressed ? PLATE.crimson : PLATE.button, 1).fillCircle(0, 0, r - 10);
+  }
+
+  private drawIcon(pressed: boolean): void {
+    const cells = ICONS[this.spec.action];
+    const left = -(ICON_GRID * ICON_CELL) / 2;
+    const top = left;
+    this.icon.clear();
+    this.icon.fillStyle(pressed ? ICON_ACTIVE_COLOR : ICON_COLOR, 1);
+    cells.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === "#") {
+          this.icon.fillRect(left + x * ICON_CELL, top + y * ICON_CELL, ICON_CELL, ICON_CELL);
+        }
+      }
+    });
   }
 
   setInteractive(enabled: boolean): void {
@@ -75,8 +148,9 @@ class TouchButton {
 }
 
 /**
- * On-screen movement controls for touch devices. Renders four buttons above
- * the arena and feeds their state into InputManager on top of keyboard input.
+ * On-screen movement controls for touch devices. Renders four translucent
+ * round buttons above the arena and feeds their state into InputManager on
+ * top of keyboard input.
  */
 export class TouchControls {
   private readonly container: Phaser.GameObjects.Container;
