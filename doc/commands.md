@@ -34,6 +34,14 @@ pnpm run format:check  # check formatting only
 pnpm test
 ```
 
+## Headless bot match statistics
+```bash
+pnpm run sim:bots                    # 11 default scenarios, table output (builds shared)
+pnpm run sim:bots -- --check         # exit non-zero on timeout/stuck/lockstep/fill-order mismatch
+pnpm run sim:bots -- --json          # full per-scenario and per-player JSON stats
+pnpm run sim:bots -- --max-seconds=120
+```
+
 ## Run E2E tests
 ```bash
 pnpm test:e2e          # Playwright starts server + client automatically

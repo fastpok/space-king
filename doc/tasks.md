@@ -66,16 +66,6 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Later
 
-- [ ] **BOT-1 · P2 — Server-side bot brain**
-  Finite state machine: idle → patrol → chase → attack, plus resource
-  collection for Worker bots. Must not fall into pits or get stuck on walls.
-  _Done when:_ bots can finish a match without human input.
-
-- [ ] **BOT-2 · P2 — "Add Bot" in the lobby**
-  Lobby control to spawn a bot on the requesting team; bots count toward the
-  team roster and can be removed.
-  _Done when:_ a solo player can start a real match against bots.
-
 - [ ] **NET-2 · P2 — Reconnect and resume**
   Allow a dropped client to rejoin its existing session/body within a grace
   window instead of losing the match.
@@ -108,11 +98,26 @@ kept only as a compressed "Done" record at the bottom.
 
 ## Bugs and tech debt
 
+- [ ] **BOT-3 · P2 — Tune bot match pacing and Soldier behavior**
+  Headless stats show fast pure-economic finishes (~30–45 s), long mixed
+  matches up to ~4 minutes, and Soldiers never delivering (by design, to focus
+  on fighting). Revisit role balance, resource contention and Soldier target
+  selection once GAME-1/GAME-2 pick a target match length.
+  _Done when:_ `pnpm run sim:bots -- --check` shows a healthy mix of match
+  durations and no role is idle or over-dominant.
+
 ## Done
 
 Compressed history. The previous stage-by-stage roadmap was removed in favor of
 this file; full detail remains in git history.
 
+- [x] **BOT-1 · P2 — Server-side bot brain** — synthetic server-owned players
+  with King/Soldier/Worker AI, tile-grid flight A*, physics-simulated Worker
+  platform graph, team resource claims, respawn and round reset; headless
+  matches finish without human input.
+- [x] **BOT-2 · P2 — "Add Bot" in the lobby** — per-team/lobby fill, targeted
+  role add, bot-only removal and clear, deficit role order, one-King/capacity
+  rules, human-join bot eviction, roster markers and metadata joinability.
 - [x] **Foundation** — pnpm workspace, strict TypeScript, shared/server/client
   packages, Vite + Phaser 4 + Colyseus (now 0.18), README.
 - [x] **Physics and multiplayer** — gravity, AABB tile collision, server

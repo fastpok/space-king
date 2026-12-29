@@ -108,12 +108,32 @@ Blue and gold cargo terminals mark the delivery zones at the edges of the floor.
 
 - The lobby lists rooms from `GET /rooms` (proxied by Vite in dev, nginx in
   production). Players can refresh, create a room, or join one.
-- Max room size is 8. On join, the server auto-assigns the smaller team.
-- The browser shows six rooms per page on desktop (four on touch devices). Inside a room, two rosters flank the team and role controls. Players can switch teams, pick a role (with a team-coloured portrait) and mark ready (the button disables once ready; un-readying is not exposed in the UI).
+- Max room size is 8 players total (humans + bots), with a per-team fill
+  target of 4. On join, the server auto-assigns the smaller team. If the room
+  is full of humans + bots, one bot (preferring a non-King) is evicted to make
+  room for the human without awarding a King kill.
+- The browser shows six rooms per page on desktop (four on touch devices).
+  Inside a room, two rosters flank the team and role controls. Players can
+  switch teams, pick a role (with a team-coloured portrait) and mark ready
+  (the button disables once ready; un-readying is not exposed in the UI).
+- Bot controls are available to any human in the lobby: per-team **Add Bot**
+  (auto-picks the deficit role in King → Worker → Soldier order), targeted
+  **King / Worker / Soldier** buttons, per-team **Fill** and **Clear Bots**,
+  plus central **Fill Lobby** and **Clear Bots** buttons. Roster rows mark
+  bots with `(BOT)` and show a bot-only `X` removal button; human players cannot be
+  removed through bot controls. All bot commands are lobby-only and
+  server-validated; one King per team, 4 players per team and 8 per room are
+  enforced.
+- **No bots are added automatically when a match starts.** Bot composition is
+  one King, one Worker, and two Soldiers per auto-filled team. Bots persist
+  between rounds and reset on respawn and new-round reset.
 - Any player can press **Start Game**; the countdown begins immediately.
   **Ready state is currently cosmetic — starting does not require all players
   to be ready.**
-- The room browser marks in-progress rooms as joinable.
+- The room browser marks in-progress rooms as joinable. Room joinability is
+  based on the human count, so a bot-filled lobby still shows **JOIN** and the
+  server evicts a bot on entry; the player count column displays total
+  players / 8.
 - **Late join**: a player joining during `countdown`/`playing` gets the
   lobby-style team/role picker and must press **Join Game** before entering.
   Until they confirm, they are `pending`, have no server body, and are skipped
@@ -199,9 +219,41 @@ Missing / partial:
 There is no sound at all: no footsteps, hit/dash sounds, pickup/delivery
 feedback, countdown, or victory music. No audio settings.
 
-## 11. Bots — Missing
+## 11. Bots — Implemented
 
-No AI players. There is no "Add Bot" control and no server-side bot brain.
+- Bots are synthetic server-owned players inside `MatchEngine`: each has a
+  normal `PlayerSchema` (`isBot = true`), a `sessions` body and goes through
+  the same physics, combat, resources, victory and respawn rules as humans.
+  Bots only supply `PhysicsInput`; there are no fake Colyseus clients.
+- **King** bots collect and deliver resources, prefer flyer-only resources and
+  evade nearby attackers. **Soldier** bots hunt enemy players (prioritising
+  the King and carriers) and dive-attack. **Worker** bots navigate a
+  physics-simulated platform graph to floor/dock resources and bases, leaving
+  the unreachable midair resource to flyers. The Worker graph mirrors Blue and
+  Gold edges exactly and supports any AABB platform overlap, matching physics.
+  A team blackboard assigns resource claims and target claims plus formation
+  offsets so bots spread out instead of moving in lockstep.
+- The match tick is deterministic and phased: respawn timers, a shared
+  pre-movement snapshot for inputs/bot worlds, all body steps, then
+  simultaneous dash-hit resolution in stable id order, then deliveries/pickups
+  with a stable tie-break, then one victory check. Match results do not depend
+  on player or bot insertion order. Spawns are mirrored around the map center by
+  role hitbox width, so Blue and Gold start at exact mirror positions; when a
+  bot must be evicted for a human during a live match, King parity is preserved
+  by promoting a human on that team (or rejecting the join if none exists).
+- Client rendering is unchanged: bots are normal remote schema players and are
+  interpolated like any other remote player. The only network contract change
+  is `PlayerSchema.isBot`.
+- There is one behavior preset; there are no difficulty levels.
+- A repeatable headless harness (`pnpm run sim:bots`) runs 11 bot scenarios
+  through `MatchEngine`, including clean 4v4 bot-only matches without an idle
+  human. It reports winners, scores, resources, deaths, deliveries by role,
+  stuck episodes, lockstep ticks and fill-order equality; `--check` passes the
+  current suite with no timeouts, stuck bots or lockstep above the threshold.
+  Observed balance: King and Worker bots deliver, Soldier bots only fight by
+  design; some pure economic matches finish quickly (~30–45 s) while long
+  mixed matches can run ~4 minutes, consistent with the open match-length
+  tuning task.
 
 ## 12. Persistence and accounts — Missing
 
@@ -247,6 +299,15 @@ Details: [deploy.md](./deploy.md).
   - `server/src/rooms/match/victory.test.ts` — military/economic thresholds
     and precedence.
   - `server/src/rooms/match/phase.test.ts` — countdown/gameover timer math.
+  - `server/src/rooms/match/bots/roster.test.ts` — deficit role selection and
+    one-King rules.
+  - `server/src/rooms/match/bots/navigation.test.ts` — flyer A*, Worker
+    platform-graph reachability, AABB support, exact blue/gold edge mirroring
+    and upper-dock walk-off to base.
+  - `server/src/rooms/match/bots/bots.test.ts` — bot lifecycle, limits,
+    lobby/live eviction with King parity, full bot matches and reset.
+  - `server/src/rooms/match/bots/simulation.test.ts` — deterministic 4v4
+    simulation, fill-order equality, long mixed match without stalls/lockstep.
   - `client/src/anims/animationDirector.test.ts` — animation priority,
     facing, hit flash, death transition.
   - `client/src/anims/spriteSheets.test.ts` — PNG grid dimensions and frame
@@ -256,8 +317,12 @@ Details: [deploy.md](./deploy.md).
 - Playwright E2E (`e2e/*.spec.ts`) covers menu navigation, rules, settings
   (including FPS toggle), room creation/ready/start, predicted movement
   reconciliation, an airborne dash-attack incrementing `attackSeq`, a
-  second player joining a running match through the late-join role picker, and
-  phone play with touch controls, multi-touch and the portrait rotate overlay.
+  second player joining a running match through the late-join role picker,
+  phone play with touch controls, multi-touch and the portrait rotate overlay,
+  and `e2e/bots.spec.ts` covers lobby bot controls, joining a bot-filled room
+  and a human + bot match.
+- `pnpm run sim:bots` runs the headless bot scenario suite (table, `--json`,
+  `--check`, `--max-seconds`); details are in [commands.md](./commands.md).
 - Server rules are covered headlessly through `MatchEngine` (no Colyseus room
   or browser required); `GameRoom` itself is a thin adapter exercised by the
   Playwright match-flow specs.
@@ -271,7 +336,7 @@ Details: [deploy.md](./deploy.md).
 | HUD | Partial | Only score readout; no roster/timer/respawn UI. |
 | Mobile | Partial | Touch controls and landscape phone layout; no portrait layout, gamepad, or reconnect. |
 | Rematch | Missing | Room auto-resets, but there is no rematch button. |
-| Bots | Missing | No AI or "Add Bot". |
+| Bots | Implemented | Server-side King/Soldier/Worker AI and lobby bot controls. |
 | Ready gating | Missing | Start ignores ready state. |
 | Reconnect | Missing | Dropping the socket loses the match. |
 | Map pipeline | Partial | Hand-authored rectangles, no Tiled import. |

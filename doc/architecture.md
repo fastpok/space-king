@@ -61,8 +61,9 @@ space-king/
 │   │   └── rooms/
 │   │       ├── GameRoom.ts       # thin Colyseus adapter (messages/inputs)
 │   │       └── match/            # headless match engine + rule helpers
-│   │           ├── MatchEngine.ts # schedule, players, phases, rules
+│   │           ├── MatchEngine.ts # schedule, players, phases, rules, bot lifecycle
 │   │           ├── MatchEngine.test.ts
+│   │           ├── bots/         # BotDirector, BotBrain, roster, team memory, navigation
 │   │           ├── session.ts    # PlayerSession (body, dash tracking)
 │   │           ├── combat.ts     # blade-zone hit detection
 │   │           ├── resources.ts  # pickup range + base delivery
@@ -130,7 +131,7 @@ Colyseus schemas define the synchronized room state:
 
 - `PlayerSchema` — id, team, role, position/velocity, hitbox, hp/maxHp,
   alive, ready, dash/attack timers, facing, spawn point, `hitSeq`, `attackSeq`,
-  `carrying`, `pending`.
+  `carrying`, `isBot`, `pending`.
 - `MoveInput` — flat input schema (left/right/jump/attack) for `defineInput`.
 - `ResourceSchema` — id, position, active, `carriedBy`.
 - `GameRoomState` — players/resources maps, per-team kill and resource scores,
@@ -176,8 +177,10 @@ Orbital Shipyard is built from the blue `leftDocks` rectangles, mirrored into
 into a tile grid (`LEVEL_MAP`) and `createMapData` into a collision-friendly
 `MapData` with `isSolid(col, row)`. The client draws the same `DOCKS`
 rectangles using girder sprites. `FLOOR_TOP_Y`, `TEAM_BASES`,
-`getTeamBase()` and `RESOURCE_SPAWNS` keep collision, deliveries, spawns and
-artwork aligned.
+`getTeamBase()`, `getTeamSpawn(team, width)` and `RESOURCE_SPAWNS` keep
+collision, deliveries, spawns and artwork aligned. Team spawns are computed
+from the role hitbox width and mirrored around the map center, so Blue and Gold
+spawns mirror exactly for every role.
 
 ## 4. Server package
 
@@ -193,11 +196,26 @@ The server has two layers:
 
 - **`MatchEngine`** (`rooms/match/MatchEngine.ts`) — deep, headless module that
   owns the entire match: players, sessions, team counts, phase timers,
-  resources, combat, scoring, victory and reset. Its interface is
-  `addPlayer(id)`, `removePlayer(id)`, `command(id, MatchCommand)`,
+  resources, combat, scoring, victory, reset, and the bot roster. Its interface
+  is `addPlayer(id)`, `removePlayer(id, options?)`, `command(id, MatchCommand)`,
   `step(dtMs, nextInput)` and `snapshot()`, plus the readonly
   `state: GameRoomState`. It uses the Colyseus schema objects as plain state,
   so tests drive it directly without a room or browser.
+- **Bots** (`rooms/match/bots/`) are synthetic server-owned players inside
+  `MatchEngine`, not Colyseus clients. Each has a `PlayerSchema` with
+  `isBot = true`, a normal `sessions` body, and contributes only a
+  `PhysicsInput` through `BotDirector`/`BotBrain`. `BotTeamMemory` coordinates
+  both resource claims and per-team target claims (with deterministic formation
+  offsets for Soldiers) so bots do not pile onto one target or move in lockstep.
+  King/Soldier use the tile-grid `FlyerNavigator`, and Worker uses the
+  physics-simulated platform graph in `navigation/`; the graph supports any
+  AABB platform overlap (matching `resolveGround`) and is built for the
+  canonical floor + Blue docks, then mirrored onto Gold for exact edge symmetry.
+  Bots persist between rounds, reset on respawn and round reset, and are
+  removed only by lobby bot commands or eviction for a joining human.
+  `MatchEngineOptions.simulation` enables the `SIMULATION_CONTROLLER` for
+  bot-only 4v4 headless runs without a fake human host; production rooms leave
+  it off.
 - **`GameRoom`** — thin Colyseus adapter. It creates the engine, assigns
   `this.state = engine.state`, owns the `defineInput(MoveInput)` buffer,
   translates wire messages into engine commands, feeds buffered inputs into
@@ -206,16 +224,23 @@ The server has two layers:
 
 **Lifecycle (GameRoom)**
 
-- `onCreate` — creates `MatchEngine`, max clients (8), metadata; registers
+- `onCreate` — creates `MatchEngine`, sets `maxClients = ROOM_MAX_PLAYERS`
+  (8), initializes metadata (`phase`, `playerCount`, `humanCount`); registers
   message handlers; defines the `MoveInput` channel via `defineInput`;
   configures `setFixedTimestep(..., 60)` and `setPatchRate(SNAPSHOT_RATE)`
   (20 Hz).
 - `onJoin` — delegates to `engine.addPlayer`; the engine rejects joins during
-  `gameover`, assigns the smaller team, spawns a body/session immediately in
-  `lobby`, or marks the player `pending` (no body, `alive = false`) when
-  joining mid-match.
+  `gameover` or when 8 humans are present, evicts a bot (preferring a
+  non-King, with `awardKingKill: false`) when humans + bots would exceed 8,
+  assigns the smaller team, spawns a body/session immediately in `lobby`, or
+  marks the player `pending` (no body, `alive = false`) when joining
+  mid-match. If only King bots are available to evict, the engine promotes an
+  eligible active human on that team to King so team King parity is preserved,
+  and rejects the join if no replacement exists.
 - `onLeave` — delegates to `engine.removePlayer` (player, body/session, team
   count).
+- Metadata tracks total players and human count so the room browser can keep
+  bot-filled rooms joinable while displaying total players / 8.
 
 **State pairing**
 
@@ -235,6 +260,10 @@ Pending players have a `PlayerSchema` but no session.
 | `selectTeam` | Switches team, adjusts counts, demotes a conflicting King, moves spawn point; allowed in lobby or while pending. |
 | `startGame` | Lobby-only; starts the countdown. Does **not** check ready state. |
 | `confirmJoin` | Late joiner locks in team/role and gets a body/session. |
+| `addBot` | Lobby-only; `{team?, role?}` validated by `GameRoom`/engine; adds a bot in deficit order (King → Worker → Soldier) or the requested role, enforcing one King, 4/team and 8 total. |
+| `fillBots` | Lobby-only; `{team?: "blue" │ "gold" │ "all"}` tops the selected team(s) up to 4 with bots within the 8-player cap. |
+| `removeBot` | Lobby-only; `{botId}` removes only a player with `isBot = true`. |
+| `clearBots` | Lobby-only; `{team?}` removes all bots from the selected team(s), never humans. |
 
 Player movement/attack input is not a message handler: it uses the Colyseus
 0.18 `defineInput(MoveInput)` input channel, consumed once per fixed tick.
@@ -249,24 +278,33 @@ Player movement/attack input is not a message handler: it uses the Colyseus
   resources update.
 - `gameover` — waits five seconds via `tickTimer`, then `resetToLobby()`.
 
-**Per-tick gameplay** (`updateGameplay`)
+**Per-tick gameplay** (`updateGameplay`, deterministic phased order)
 
 1. Skip bodies waiting to respawn; decrement their timer and sync the schema
    so clients can show the death state.
-2. Consume one input from the `nextInput(sessionId)` callback (the adapter's
-   buffer returns idle all-false input on gaps via `defineInput({ idle: true })`).
-3. `stepBody(...)`.
-4. On dash start: clear the dash hit set and bump `attackSeq`.
-5. While dashing: `checkDashHits` against the blade zone below the feet,
-   excluding self, dead players, same team, and targets already hit this dash.
-   A lethal hit sets the respawn timer; a King kill increments the attacker's
-   team score and calls `checkVictory`.
-6. Mirror the complete body state into the networked player through the shared
+2. From the same pre-movement snapshot, consume one input per active player:
+   humans use the `nextInput(sessionId)` callback (the adapter's buffer returns
+   idle all-false input on gaps via `defineInput({ idle: true })`); bots build
+   a read-only `BotWorld` snapshot and ask `BotDirector.input(...)` for a
+   `PhysicsInput`.
+3. Step every body with `stepBody(...)`. On dash start: clear the dash hit set
+   and bump `attackSeq`.
+4. Resolve all dash hits from the post-movement snapshot: `checkDashHits`
+   against the blade zone below the feet, excluding self, dead players, same
+   team, and targets already hit this dash. Hits are grouped by target in stable
+   id order before damage is applied, so simultaneous kills and King-kill
+   scores do not depend on player insertion order. A lethal hit sets the
+   respawn timer; a King kill increments the attacker's team score and calls
+   `checkVictory`.
+5. Mirror the complete body state into the networked player through the shared
    `writeBodyToPlayer`; the client's reconciler adopts those fields via
    `readPlayerIntoBody` on each ack.
-7. `updateResources()` — carried resources follow their carrier, delivery is an
+6. `updateResources()` — carried resources follow their carrier, delivery is an
    AABB overlap with the base footprint, pickup is a radius check limited to
-   `canCarry` roles.
+   `canCarry` roles. Deliveries are applied before pickups; pickup ties use a
+   stable per-resource/tick hash between teams and natural session-id ordering
+   within a team, so results do not depend on map insertion order.
+7. Evaluate victory once after combat/resources.
 
 **Victory / reset**
 
@@ -275,7 +313,9 @@ Player movement/attack input is not a message handler: it uses the Colyseus
 remaining combat/resource processing stops once the phase leaves `playing`.
 `resetToLobby()` clears scores and resources, un-readies everyone, re-applies
 role stats and resets bodies to spawns; pending late joiners who never
-confirmed become normal lobby players with a body/session.
+confirmed become normal lobby players with a body/session. Bots are kept and
+their brains/team memory are reset; a single bot's brain also resets on
+respawn.
 
 ## 5. Client package
 
@@ -307,12 +347,16 @@ Uses `RoomBrowser` to fetch and paginate `GET /rooms` (six per page), manages ro
 connections and the in-room UI. After joining it waits for the first
 `onStateChange` before deciding whether this is a late join (schema defaults
 would otherwise always look like `lobby`). It sends `selectTeam`, `selectRole`,
-`ready`, `startGame`, or `confirmJoin`. On `playing` it hands the room to
+`ready`, `startGame`, `confirmJoin`, or lobby bot commands (`addBot`,
+`fillBots`, `removeBot`, `clearBots`). On `playing` it hands the room to
 `GameScene`. Two fixed roster columns (`ui/Roster.ts`) flank a central team and
-role picker. The countdown replaces the picker; a late joiner gets the same
-picker with a `JOIN GAME` button (`confirmJoin`) and enters `GameScene`
-immediately. Returning from a `gameover` room shows an intermission label until
-the server resets to `lobby`.
+role picker; in the lobby they show bot markers `(BOT)`, bot-only `X` removal
+buttons, and per-team bot controls, while the center adds `FILL LOBBY` and
+`CLEAR BOTS`. `RoomListItem` uses `metadata.humanCount` for joinability and
+shows total `playerCount / maxClients`. The countdown replaces the picker; a
+late joiner gets the same picker with a `JOIN GAME` button (`confirmJoin`) and
+enters `GameScene` immediately. Returning from a `gameover` room shows an
+intermission label until the server resets to `lobby`.
 
 ### 5.3 GameScene
 
@@ -462,7 +506,12 @@ feels fair; rewind is the next step if players report "I clearly hit them".
 - **Add role behavior through `ROLE_CONFIG`** (stats + capability flags), not
   through scattered role string checks. Use `decodeRole()` for network values.
 - **Keep `state.players` and `sessions` paired.** Anything that creates or
-  removes one must do the same for the other (see `pending` handling).
+  removes one must do the same for the other (see `pending` handling and the
+  synthetic bot lifecycle).
+- **Bots are server-owned players, not clients.** Bot control goes through
+  `BotBrain` → `PhysicsInput` → shared `stepBody`; never give bots privileged
+  simulation access or let clients mutate them directly. Bot commands are
+  lobby-only and validated in both `GameRoom` and `MatchEngine`.
 - **ESM on server/shared:** relative imports need `.js` extensions.
 - **Strict TypeScript.** All packages compile with `strict: true`;
   `experimentalDecorators` is required for Colyseus schema decorators.
@@ -478,6 +527,13 @@ feels fair; rewind is the next step if players report "I clearly hit them".
 - Tests: Vitest at the repo root over `packages/*/src/**/*.test.ts`
   (`vitest.config.mts` aliases `@space-king/shared` to its source);
   Playwright E2E under `e2e/`.
+- Bot statistics harness: `pnpm run sim:bots` runs 11 headless scenarios
+  through `MatchEngine` (pure 4v4 with both fill orders, host-role variations,
+  and idle-human mixed matches). It tracks winner/condition/duration, scores,
+  resources, deaths/respawns/King deaths, deliveries by role, stationary/stuck
+  episodes, lockstep pairs and player distance. `--check` fails on timeouts,
+  stuck bots, lockstep above 60 ticks, or fill-order mismatches; `--json` emits
+  raw results; `--max-seconds` sets the per-match cap (default 300 s).
 - Production: multi-stage Dockerfile builds all packages; the server image runs
   `packages/server/dist/index.js`; the nginx image serves `packages/client/dist`
   and proxies API/WebSocket traffic to the server container.
@@ -487,10 +543,13 @@ See [deploy.md](./deploy.md) for the full production and LAN setup.
 
 ## 9. Known architectural limitations
 
-- No reconnect/resume, no spectator mode, no server-side bot framework.
-- Match rules are covered headlessly through `MatchEngine`; Playwright covers
-  the menu, prediction, dash-attack and a two-client late join. `GameRoom`'s
-  Colyseus wiring itself is exercised through the E2E flows rather than a
-  dedicated room-level integration suite.
+- No reconnect/resume, no spectator mode. Bots have one behavior preset (no
+  difficulty levels), and their navigation is tied to the current map's dock
+  rectangles and platform graph rather than being map-agnostic.
+- Match rules, bot navigation and full bot matches are covered headlessly
+  through `MatchEngine` and the bot suites; Playwright covers the menu,
+  prediction, dash-attack, a two-client late join, lobby bot controls and a
+  human + bot match. `GameRoom`'s Colyseus wiring itself is exercised through
+  the E2E flows rather than a dedicated room-level integration suite.
 
 These are tracked as actionable items in [tasks.md](./tasks.md).

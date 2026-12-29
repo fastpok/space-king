@@ -17,6 +17,8 @@ pnpm run check            # Biome lint + format check + import order
 pnpm run lint             # Biome lint only
 pnpm run format           # Biome format --write (fix formatting/import order)
 pnpm test                 # run Vitest unit tests (no shared build needed)
+pnpm run sim:bots         # headless bot-match statistics (builds shared first)
+pnpm run sim:bots -- --check  # fail on timeout/stuck/lockstep/fill-order mismatch
 pnpm run dev:server       # start Colyseus server with tsx watch
 pnpm run dev:client       # start Vite dev server on port 3000
 pnpm run dev              # start both concurrently (requires build:shared)
@@ -42,12 +44,17 @@ pnpm run dev              # start both concurrently (requires build:shared)
   - `packages/shared/src/playerBody.test.ts` — body/schema mirror, role stats, reset
   - `packages/server/src/rooms/match/MatchEngine.test.ts` — headless match lifecycle, victory, reset
   - `packages/server/src/rooms/match/*.test.ts` — combat, resources, victory, phase
+  - `packages/server/src/rooms/match/bots/roster.test.ts` — deficit role selection and one-King rules
+  - `packages/server/src/rooms/match/bots/navigation.test.ts` — flyer A* and Worker platform-graph reachability
+  - `packages/server/src/rooms/match/bots/bots.test.ts` — bot lifecycle, limits, eviction, full matches and reset
+  - `packages/server/src/rooms/match/bots/simulation.test.ts` — deterministic pure-4v4 simulation, fill-order equality, no stalls/lockstep
   - `packages/client/src/anims/animationDirector.test.ts` — animation priority/facing/hit flash
   - `packages/client/src/anims/spriteSheets.test.ts` — PNG grids match `characterAnims.ts`
   - `packages/client/src/input/touchInput.test.ts` — touch pointers, multi-touch, tap latches
 - Type-check with `pnpm run type-check`; full build with `pnpm run build`.
 - E2E tests use **Playwright Test** (`pnpm test:e2e`). `playwright.config.ts`
   starts the server and client automatically; suites live in `e2e/*.spec.ts`.
+  - `e2e/bots.spec.ts` — lobby bot controls, human joining a bot-filled room, human + bot match
   - First run on a new machine: `pnpm exec playwright install chromium`
   - Reports: `pnpm run test:e2e:report`; artifacts in `test-results/`
   - On Alpine, set `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium` (the config
